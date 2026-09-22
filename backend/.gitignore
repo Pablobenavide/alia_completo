@@ -1,0 +1,28 @@
+# Python caches and test output
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage/
+htmlcov/
+
+# Local Python environments and build artefacts
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+.python-version
+
+# Local databases and generated application data
+*.db
+*.sqlite
+*.sqlite3
+data/
+storage/
+chroma/
+uploads/
