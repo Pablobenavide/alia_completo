@@ -98,10 +98,3 @@ La aplicación permite gestionar PQRs desde un flujo sencillo:
 
 Proyecto en desarrollo inicial, con foco en la definición y validación del flujo de atención a PQRs con apoyo de IA.
 
-## Contribución
-
-Las contribuciones son bienvenidas. Si deseas colaborar, puedes hacer un fork del repositorio, crear una rama para tus cambios y enviar un pull request con una descripción clara.
-
-## Contacto
-
-Si quieres colaborar o conocer más sobre el proyecto, puedes contactar con el propietario del repositorio.
