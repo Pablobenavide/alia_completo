@@ -41,7 +41,7 @@ El repositorio presenta una base desarrollada principalmente con:
 - JavaScript
 - React + Vite (en la parte frontend)
 - PostgreSQL
-- ChromeDB
+- ChromaDB
 - Python
 - Docker
 
