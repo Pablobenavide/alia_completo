@@ -1,1 +1,42 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: pqr_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pqr_admin
+      POSTGRES_PASSWORD: pqr_dev_password
+      POSTGRES_DB: pqr_asistente
+    ports:
+      - "5432:5432"
+    volumes:
+      - pqr_postgres_data:/var/lib/postgresql/data
 
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: pqr_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@pqr.com
+      PGADMIN_DEFAULT_PASSWORD: pgadmin_dev_password
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: pqr_chromadb
+    restart: unless-stopped
+    environment:
+      IS_PERSISTENT: "TRUE"
+      PERSIST_DIRECTORY: "/chroma/chroma"
+      ANONYMIZED_TELEMETRY: "FALSE"
+    ports:
+      - "8000:8000"
+    volumes:
+      - pqr_chromadb_data:/chroma/chroma
+
+volumes:
+  pqr_postgres_data:
+  pqr_chromadb_data:
