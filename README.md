@@ -40,6 +40,10 @@ El repositorio presenta una base desarrollada principalmente con:
 - CSS
 - JavaScript
 - React + Vite (en la parte frontend)
+- PostgreSQL
+- ChromeDB
+- Python
+- Docker
 
 ## Estructura del proyecto
 
