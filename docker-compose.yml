@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: pqr_dev_password
       POSTGRES_DB: pqr_asistente
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pqr_postgres_data:/var/lib/postgresql/data
 

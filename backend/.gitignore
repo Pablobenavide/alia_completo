@@ -13,12 +13,13 @@ htmlcov/
 .venv/
 venv/
 env/
+.env
 *.egg-info/
 build/
 dist/
 .python-version
 !.env.example
-.env.example
+
 
 # Local databases and generated application data
 *.db
