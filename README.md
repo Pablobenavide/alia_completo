@@ -142,10 +142,3 @@ Consulta `docs/docs/Arquitectura_de_Componentes.md` para más detalles.
 
 Proyecto en desarrollo activo, con foco en la definición y validación del flujo de atención a PQRs con apoyo de IA, seguridad multi-organización y cumplimiento de SLA.
 
-## Contribuciones
-
-Las contribuciones son bienvenidas. Por favor, abre un issue o un pull request para discutir cambios significativos.
-
-## Licencia
-
-Este proyecto está bajo licencia MIT. Consulta el archivo LICENSE para más detalles.
