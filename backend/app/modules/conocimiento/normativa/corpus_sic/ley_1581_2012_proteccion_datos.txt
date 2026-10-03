@@ -1,0 +1,162 @@
+LEY ESTATUTARIA 1581 DE 2012
+(Octubre 17)
+Diario Oficial No. 48.587 de 18 de octubre de 2012
+
+Por la cual se dictan disposiciones generales para la protección de datos personales.
+
+EL CONGRESO DE COLOMBIA
+DECRETA:
+
+TÍTULO I
+OBJETO, ÁMBITO DE APLICACIÓN Y DEFINICIONES
+
+ARTÍCULO 1o. OBJETO. La presente ley tiene por objeto desarrollar el derecho constitucional que tienen todas las personas a conocer, actualizar y rectificar las informaciones que se hayan recogido sobre ellas en bases de datos o archivos, y los demás derechos, libertades y garantías constitucionales a que se refiere el artículo 15 de la Constitución Política; así como el derecho a la información consagrado en el artículo 20 de la misma.
+
+ARTÍCULO 2o. ÁMBITO DE APLICACIÓN. Los principios y disposiciones contenidas en la presente ley serán aplicables a los datos personales registrados en cualquier base de datos que los haga susceptibles de tratamiento por entidades de naturaleza pública o privada.
+La presente ley aplicará al tratamiento de datos personales efectuado en territorio colombiano o cuando al responsable del tratamiento o encargado del tratamiento no establecido en territorio nacional le sea aplicable la legislación colombiana en virtud de normas y tratados internacionales.
+El régimen de protección de datos personales que se establece en la presente ley no será de aplicación a las bases de datos mantenidas en un ámbito exclusivamente personal o doméstico, a las que tengan por finalidad la seguridad y defensa nacional, ni a las reguladas por la Ley 1266 de 2008 (hábeas data financiero y crediticio).
+
+ARTÍCULO 3o. DEFINICIONES. Para los efectos de la presente ley, se entiende por:
+a) Autorización: Consentimiento previo, expreso e informado del Titular para llevar a cabo el Tratamiento de datos personales;
+b) Base de Datos: Conjunto organizado de datos personales que sea objeto de Tratamiento;
+c) Dato personal: Cualquier información vinculada o que pueda asociarse a una o varias personas naturales determinadas o determinables;
+d) Encargado del Tratamiento: Persona natural o jurídica, pública o privada, que por sí misma o en asocio con otros, realice el Tratamiento de datos personales por cuenta del Responsable del Tratamiento;
+e) Responsable del Tratamiento: Persona natural o jurídica, pública o privada, que por sí misma o en asocio con otros, decida sobre la base de datos y/o el Tratamiento de los datos;
+f) Titular: Persona natural cuyos datos personales sean objeto de Tratamiento;
+g) Tratamiento: Cualquier operación o conjunto de operaciones sobre datos personales, tales como la recolección, almacenamiento, uso, circulación o supresión;
+h) Aviso de privacidad: Comunicación verbal o escrita generada por el responsable, dirigida al titular para el tratamiento de sus datos personales, mediante la cual se le informa acerca de la existencia de las políticas de tratamiento de información que le serán aplicables.
+
+ARTÍCULO 4o. PRINCIPIOS PARA EL TRATAMIENTO DE DATOS PERSONALES. En el desarrollo, interpretación y aplicación de la presente ley, se aplicarán, de manera armónica e integral, los siguientes principios:
+a) Principio de legalidad en materia de Tratamiento de datos: El Tratamiento a que se refiere la presente ley es una actividad reglada que debe sujetarse a lo establecido en ella y en las demás disposiciones que la desarrollen;
+b) Principio de finalidad: El Tratamiento debe obedecer a una finalidad legítima de acuerdo con la Constitución y la Ley, la cual debe ser informada al Titular;
+c) Principio de libertad: El Tratamiento sólo puede ejercerse con el consentimiento, previo, expreso e informado del Titular. Los datos personales no podrán ser obtenidos o divulgados sin previa autorización, o en ausencia de mandato legal o judicial que releve el consentimiento;
+d) Principio de veracidad o calidad: La información sujeta a Tratamiento debe ser veraz, completa, exacta, actualizada, comprobable y comprensible. Se prohíbe el Tratamiento de datos parciales, incompletos, fraccionados o que induzcan a error;
+e) Principio de transparencia: En el Tratamiento debe garantizarse el derecho del Titular a obtener del Responsable del Tratamiento o del Encargado del Tratamiento, en cualquier momento y sin restricciones, información acerca de la existencia de datos que le conciernan;
+f) Principio de acceso y circulación restringida: El Tratamiento se sujeta a los límites que se derivan de la naturaleza de los datos personales, de las disposiciones de la presente ley y la Constitución. En este sentido, el Tratamiento sólo podrá hacerse por personas autorizadas por el Titular y/o por las personas previstas en la presente ley;
+g) Principio de seguridad: La información sujeta a Tratamiento por el Responsable del Tratamiento o Encargado del Tratamiento se deberá manejar con las medidas técnicas, humanas y administrativas que sean necesarias para otorgar seguridad a los registros evitando su adulteración, pérdida, consulta, uso o acceso no autorizado o fraudulento;
+h) Principio de confidencialidad: Todas las personas que intervengan en el Tratamiento de datos personales que no tengan la naturaleza de públicos están obligadas a garantizar la reserva de la información, inclusive después de finalizada su relación con alguna de las labores que comprende el Tratamiento.
+
+TÍTULO II
+CATEGORÍAS ESPECIALES DE DATOS
+
+ARTÍCULO 5o. DATOS SENSIBLES. Para los propósitos de la presente ley, se entiende por datos sensibles aquellos que afectan la intimidad del Titular o cuyo uso indebido puede generar su discriminación, tales como aquellos que revelen el origen racial o étnico, la orientación política, las convicciones religiosas o filosóficas, la pertenencia a sindicatos, organizaciones sociales, de derechos humanos o que promueva intereses de cualquier partido político o que garanticen los derechos y garantías de partidos políticos de oposición así como los datos relativos a la salud, a la vida sexual y los datos biométricos.
+
+ARTÍCULO 6o. TRATAMIENTO DE DATOS SENSIBLES. Se prohíbe el Tratamiento de datos sensibles, excepto cuando:
+a) El Titular haya dado su autorización explícita a dicho Tratamiento, salvo en los casos que por ley no sea requerido el otorgamiento de dicha autorización;
+b) El Tratamiento sea necesario para salvaguardar el interés vital del Titular y este se encuentre física o jurídicamente incapacitado;
+c) El Tratamiento sea efectuado en el curso de las actividades legítimas y con las debidas garantías por parte de una fundación, ONG, asociación o cualquier otro organismo sin ánimo de lucro;
+d) El Tratamiento se refiera a datos que sean necesarios para el reconocimiento, ejercicio o defensa de un derecho en un proceso judicial;
+e) El Tratamiento tenga una finalidad histórica, estadística o científica. En este evento deberán adoptarse las medidas conducentes a la supresión de identidad de los Titulares.
+
+ARTÍCULO 7o. DERECHOS DE LOS NIÑOS, NIÑAS Y ADOLESCENTES. En el Tratamiento se asegurará el respeto a los derechos prevalentes de los niños, niñas y adolescentes. Queda proscrito el Tratamiento de datos personales de niños, niñas y adolescentes, salvo aquellos datos que sean de naturaleza pública y cuando dicho Tratamiento responda y respete el interés superior de los niños, niñas y adolescentes y se asegure el respeto de sus derechos fundamentales.
+
+TÍTULO III
+DERECHOS DE LOS TITULARES Y CONDICIONES DE LEGALIDAD PARA EL TRATAMIENTO
+
+ARTÍCULO 8o. DERECHOS DE LOS TITULARES. El Titular de los datos personales tendrá los siguientes derechos:
+a) Conocer, actualizar y rectificar sus datos personales frente a los Responsables del Tratamiento o Encargados del Tratamiento. Este derecho se podrá ejercer, entre otros frente a datos parciales, inexactos, incompletos, fraccionados, que induzcan a error, o aquellos cuyo Tratamiento esté expresamente prohibido o no haya sido autorizado;
+b) Solicitar prueba de la autorización otorgada al Responsable del Tratamiento salvo cuando expresamente se exceptúe como requisito para el Tratamiento;
+c) Ser informado por el Responsable del Tratamiento o el Encargado del Tratamiento, previa solicitud, respecto del uso que le ha dado a sus datos personales;
+d) Presentar ante la Superintendencia de Industria y Comercio quejas por infracciones a lo dispuesto en la presente ley y las demás normas que la modifiquen, adicionen o complementen;
+e) Revocar la autorización y/o solicitar la supresión del dato cuando en el Tratamiento no se respeten los principios, derechos y garantías constitucionales y legales;
+f) Acceder en forma gratuita a sus datos personales que hayan sido objeto de Tratamiento.
+
+ARTÍCULO 9o. AUTORIZACIÓN DEL TITULAR. Sin perjuicio de las excepciones previstas en la ley, en el Tratamiento se requiere la autorización previa e informada del Titular, la cual deberá ser obtenida por cualquier medio que pueda ser objeto de consulta posterior.
+
+ARTÍCULO 10. CASOS EN QUE NO ES NECESARIA LA AUTORIZACIÓN. La autorización del Titular no será necesaria cuando se trate de:
+a) Información requerida por una entidad pública o administrativa en ejercicio de sus funciones legales o por orden judicial;
+b) Datos de naturaleza pública;
+c) Casos de urgencia médica o sanitaria;
+d) Tratamiento de información autorizado por la ley para fines históricos, estadísticos o científicos;
+e) Datos relacionados con el Registro Civil de las personas.
+
+ARTÍCULO 11. MODO DE OBTENER LA AUTORIZACIÓN. La autorización del Titular puede constar en un documento físico, electrónico, mensaje de datos, Internet, sitios web, o en cualquier otro formato que permita garantizar su posterior consulta. El Responsable del Tratamiento deberá adoptar procedimientos para solicitar la autorización a más tardar al momento de la recolección de los datos y conservar prueba fehaciente de la misma.
+
+ARTÍCULO 12. DEBER DE INFORMAR AL TITULAR. El Responsable del Tratamiento, al momento de solicitar al Titular la autorización, deberá informarle de manera clara y expresa:
+a) El Tratamiento al cual serán sometidos sus datos personales y la finalidad del mismo;
+b) El carácter facultativo de la respuesta a las preguntas que le sean hechas, cuando estas versen sobre datos sensibles o sobre los datos de las niñas, niños y adolescentes;
+c) Los derechos que le asisten como Titular;
+d) La identificación, dirección física o electrónica y teléfono del Responsable del Tratamiento.
+
+ARTÍCULO 13. PERSONAS A QUIENES SE LES PUEDE SUMINISTRAR LA INFORMACIÓN. La información que reúna las condiciones establecidas en la presente ley podrá suministrarse a las siguientes personas:
+a) A los Titulares, sus causahabientes o sus representantes legales;
+b) A las entidades públicas o administrativas en ejercicio de sus funciones legales o por orden judicial;
+c) A los terceros autorizados por el Titular o por la ley.
+
+TÍTULO IV
+PROCEDIMIENTOS: CONSULTAS Y RECLAMOS ANTE EL RESPONSABLE
+
+ARTÍCULO 14. CONSULTAS. Los Titulares o sus causahabientes podrán consultar la información personal del Titular que repose en cualquier base de datos, sea esta del sector público o privado. El Responsable del Tratamiento o Encargado del Tratamiento deberá suministrar a estos toda la información contenida en el registro individual o que esté vinculada con la identificación del Titular.
+La consulta se formulará por el medio habilitado por el Responsable del Tratamiento o Encargado del Tratamiento.
+La consulta será atendida en un término máximo de diez (10) días hábiles contados a partir de la fecha de recibo de la misma. Cuando no fuere posible atender la consulta dentro de dicho término, se informará al interesado, expresando los motivos de la demora y señalando la fecha en que se atenderá su consulta, la cual en ningún caso podrá superar los cinco (5) días hábiles siguientes al vencimiento del primer término.
+
+ARTÍCULO 15. RECLAMOS. El Titular o sus causahabientes que consideren que la información contenida en una base de datos debe ser objeto de corrección, actualización o supresión, o cuando adviertan el presunto incumplimiento de cualquiera de los deberes contenidos en esta ley, podrán presentar un reclamo ante el Responsable del Tratamiento o el Encargado del Tratamiento, el cual será tramitado bajo las siguientes reglas:
+1. El reclamo se formulará mediante solicitud dirigida al Responsable del Tratamiento o al Encargado del Tratamiento, con la identificación del Titular, la descripción de los hechos que dan lugar al reclamo, la dirección, y acompañando los documentos que se quiera hacer valer. Si el reclamo resulta incompleto, se requerirá al interesado dentro de los cinco (5) días siguientes a la recepción del reclamo para que subsane las fallas. Transcurridos dos (2) meses desde la fecha del requerimiento, sin que el solicitante presente la información requerida, se entenderá que ha desistido del reclamo.
+En el caso de que quien reciba el reclamo no sea competente para resolverlo, dará traslado a quien corresponda en un término máximo de dos (2) días hábiles e informará de la situación al interesado.
+2. Una vez recibido el reclamo completo, se incluirá en la base de datos una leyenda que diga "reclamo en trámite" y el motivo del mismo, en un término no mayor a dos (2) días hábiles. Dicha leyenda deberá mantenerse hasta que el reclamo sea decidido.
+3. El término máximo para atender el reclamo será de quince (15) días hábiles contados a partir del día siguiente a la fecha de su recibo. Cuando no fuere posible atender el reclamo dentro de dicho término, se informará al interesado los motivos de la demora y la fecha en que se atenderá su reclamo, la cual en ningún caso podrá superar los ocho (8) días hábiles siguientes al vencimiento del primer término.
+
+ARTÍCULO 16. REQUISITO DE PROCEDIBILIDAD. El Titular o causahabiente sólo podrá elevar queja ante la Superintendencia de Industria y Comercio una vez haya agotado el trámite de consulta o reclamo ante el Responsable del Tratamiento o Encargado del Tratamiento.
+
+TÍTULO V
+DEBERES DE LOS RESPONSABLES Y DE LOS ENCARGADOS DEL TRATAMIENTO
+
+ARTÍCULO 17. DEBERES DE LOS RESPONSABLES DEL TRATAMIENTO. Los Responsables del Tratamiento deberán cumplir los siguientes deberes, sin perjuicio de las demás disposiciones previstas en la presente ley y en otras que rijan su actividad:
+a) Garantizar al Titular, en todo tiempo, el pleno y efectivo ejercicio del derecho de hábeas data;
+b) Solicitar y conservar, en las condiciones previstas en la presente ley, copia de la respectiva autorización otorgada por el Titular;
+c) Informar debidamente al Titular sobre la finalidad de la recolección y los derechos que le asisten por virtud de la autorización otorgada;
+d) Conservar la información bajo las condiciones de seguridad necesarias para impedir su adulteración, pérdida, consulta, uso o acceso no autorizado o fraudulento;
+e) Garantizar que la información que se suministre al Encargado del Tratamiento sea veraz, completa, exacta, actualizada, comprobable y comprensible;
+f) Actualizar la información, comunicando de forma oportuna al Encargado del Tratamiento, todas las novedades respecto de los datos que previamente le haya suministrado;
+g) Rectificar la información cuando sea incorrecta y comunicar lo pertinente al Encargado del Tratamiento;
+h) Suministrar al Encargado del Tratamiento, según el caso, únicamente datos cuyo Tratamiento esté previamente autorizado de conformidad con lo previsto en la presente ley;
+i) Exigir al Encargado del Tratamiento en todo momento, el respeto a las condiciones de seguridad y privacidad de la información del Titular;
+j) Tramitar las consultas y reclamos formulados en los términos señalados en la presente ley;
+k) Adoptar un manual interno de políticas y procedimientos para garantizar el adecuado cumplimiento de la presente ley y en especial, para la atención de consultas y reclamos;
+l) Informar al Encargado del Tratamiento cuando determinada información se encuentra en discusión por parte del Titular, una vez se haya presentado la reclamación y no haya finalizado el trámite respectivo;
+m) Informar a solicitud del Titular sobre el uso dado a sus datos;
+n) Informar a la autoridad de protección de datos cuando se presenten violaciones a los códigos de seguridad y existan riesgos en la administración de la información de los Titulares;
+o) Cumplir las instrucciones y requerimientos que imparta la Superintendencia de Industria y Comercio.
+
+ARTÍCULO 18. DEBERES DE LOS ENCARGADOS DEL TRATAMIENTO. Los Encargados del Tratamiento deberán cumplir los siguientes deberes:
+a) Garantizar al Titular, en todo tiempo, el pleno y efectivo ejercicio del derecho de hábeas data;
+b) Conservar la información bajo las condiciones de seguridad necesarias para impedir su adulteración, pérdida, consulta, uso o acceso no autorizado o fraudulento;
+c) Realizar oportunamente la actualización, rectificación o supresión de los datos en los términos de la presente ley;
+d) Actualizar la información reportada por los Responsables del Tratamiento dentro de los cinco (5) días hábiles contados a partir de su recibo;
+e) Tramitar las consultas y los reclamos formulados por los Titulares en los términos señalados en la presente ley;
+f) Registrar en la base de datos la leyenda "reclamo en trámite" en la forma en que se regula en la presente ley;
+g) Insertar en la base de datos la leyenda "información en discusión judicial" una vez notificado por parte de la autoridad competente sobre procesos judiciales relacionados con la calidad del dato personal;
+h) Abstenerse de circular información que esté siendo controvertida por el Titular y cuyo bloqueo haya sido ordenado por la Superintendencia de Industria y Comercio;
+i) Permitir el acceso a la información únicamente a las personas que pueden tener acceso a ella;
+j) Informar a la Superintendencia de Industria y Comercio cuando se presenten violaciones a los códigos de seguridad y existan riesgos en la administración de la información de los Titulares;
+k) Cumplir las instrucciones y requerimientos que imparta la Superintendencia de Industria y Comercio.
+
+TÍTULO VI
+DE LA AUTORIDAD DE PROTECCIÓN DE DATOS Y RÉGIMEN SANCIONATORIO
+
+ARTÍCULO 21. AUTORIDAD DE PROTECCIÓN DE DATOS. La Superintendencia de Industria y Comercio, a través de la Delegatura para la Protección de Datos Personales, ejercerá la vigilancia de los Responsables del Tratamiento y Encargados del Tratamiento para garantizar que en el Tratamiento de datos personales se respeten los principios, derechos, garantías y procedimientos consagrados en la presente ley.
+
+ARTÍCULO 22. FUNCIONES DE LA SUPERINTENDENCIA DE INDUSTRIA Y COMERCIO. La Superintendencia de Industria y Comercio tendrá las siguientes funciones:
+a) Velar por el cumplimiento de la legislación en materia de protección de datos personales;
+b) Adelantar las investigaciones de oficio o a petición de parte e imponer las sanciones a que haya lugar;
+c) Disponer el bloqueo, supresión o cancelación de los datos cuando su Tratamiento resulte contrario a la ley;
+d) Administrar el Registro Nacional de Bases de Datos y emitir las instrucciones sobre su funcionamiento;
+e) Impartir instrucciones sobre las medidas y procedimientos necesarios para la debida aplicación de la presente ley;
+f) Requerir a los Responsables y Encargados la información que considere necesaria para el ejercicio de sus funciones;
+g) Resolver las quejas formuladas por los Titulares de los datos cuando los Responsables o Encargados no hayan atendido debidamente los reclamos o consultas previas.
+
+ARTÍCULO 23. SANCIONES. La Superintendencia de Industria y Comercio podrá imponer a los Responsables del Tratamiento y Encargados del Tratamiento las siguientes sanciones por violación de la presente ley:
+a) Multas de carácter personal e institucional hasta por el equivalente a dos mil (2.000) salarios mínimos mensuales legales vigentes al momento de la imposición de la sanción;
+b) Suspensión de las actividades relacionadas con el Tratamiento hasta por un término de seis (6) meses;
+c) Cierre temporal de las operaciones de tratamiento una vez transcurrido el término de suspensión sin que se hubieren adoptado los correctivos;
+d) Cierre definitivo de la operación que involucre el Tratamiento de datos sensibles.
+
+ARTÍCULO 24. CRITERIOS PARA GRADUAR LAS SANCIONES. Las sanciones por infracciones a que se refiere el artículo anterior, se graduarán atendiendo a los siguientes criterios:
+a) La dimensión del daño o peligro a los intereses jurídicos tutelados por la presente ley;
+b) El beneficio económico obtenido por el infractor o por terceros, en virtud de la comisión de la infracción;
+c) La reincidencia en la comisión de la infracción;
+d) La resistencia, negativa u obstrucción a la acción investigadora o de vigilancia de la Superintendencia de Industria y Comercio;
+e) La renuencia o desacato a cumplir las órdenes impartidas por la Superintendencia de Industria y Comercio;
+f) El reconocimiento o aceptación expresa de la infracción antes del decreto de pruebas.
+
+ARTÍCULO 25. REGISTRO NACIONAL DE BASES DE DATOS. El Registro Nacional de Bases de Datos (RNBD) es el directorio público de las bases de datos sujetas a Tratamiento que operan en el país. El registro será administrado por la Superintendencia de Industria y Comercio y será de libre consulta para los ciudadanos. Los Responsables del Tratamiento deberán inscribir en dicho registro las políticas de tratamiento de la información y la descripción de las finalidades de sus bases de datos.

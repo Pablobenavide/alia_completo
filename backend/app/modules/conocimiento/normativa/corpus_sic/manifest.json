@@ -1,0 +1,100 @@
+{
+  "id_marco_normativo": "sic-marco-normativo-colombia-v1",
+  "descripcion": "Marco normativo de la Superintendencia de Industria y Comercio de Colombia aplicable a la gestión de PQR",
+  "documentos": [
+    {
+      "archivo": "ley_1480_2011_estatuto_consumidor.txt",
+      "tipo_documento": "legal_externo",
+      "department_code": "SIC-PC",
+      "ticket_type": [
+        "queja",
+        "reclamo",
+        "peticion"
+      ],
+      "document_source": "Ley 1480 de 2011 - Estatuto del Consumidor",
+      "norma_tipo": "ley",
+      "norma_numero": "1480",
+      "norma_anio": 2011,
+      "temas": [
+        "derechos_consumidor",
+        "garantias",
+        "publicidad",
+        "comercio_electronico"
+      ]
+    },
+    {
+      "archivo": "ley_1581_2012_proteccion_datos.txt",
+      "tipo_documento": "legal_externo",
+      "department_code": "SIC-PDP",
+      "ticket_type": [
+        "queja",
+        "reclamo",
+        "peticion"
+      ],
+      "document_source": "Ley 1581 de 2012 - Ley de Protección de Datos Personales",
+      "norma_tipo": "ley",
+      "norma_numero": "1581",
+      "norma_anio": 2012,
+      "temas": [
+        "habeas_data",
+        "proteccion_datos",
+        "autorizacion",
+        "consultas_reclamos"
+      ]
+    },
+    {
+      "archivo": "ley_1755_2015_derecho_peticion.txt",
+      "tipo_documento": "legal_externo",
+      "department_code": "SIC-GEN",
+      "ticket_type": [
+        "peticion"
+      ],
+      "document_source": "Ley 1755 de 2015 - Derecho Fundamental de Petición",
+      "norma_tipo": "ley",
+      "norma_numero": "1755",
+      "norma_anio": 2015,
+      "temas": [
+        "derecho_peticion",
+        "plazos_respuesta",
+        "silencio_administrativo"
+      ]
+    },
+    {
+      "archivo": "decreto_4886_2011_estructura_sic.txt",
+      "tipo_documento": "legal_externo",
+      "department_code": "SIC-GEN",
+      "ticket_type": [
+        "peticion",
+        "queja",
+        "reclamo"
+      ],
+      "document_source": "Decreto 4886 de 2011 - Estructura de la SIC",
+      "norma_tipo": "decreto",
+      "norma_numero": "4886",
+      "norma_anio": 2011,
+      "temas": [
+        "estructura_sic",
+        "funciones_sic",
+        "delegaturas"
+      ]
+    },
+    {
+      "archivo": "ley_1340_2009_competencia.txt",
+      "tipo_documento": "legal_externo",
+      "department_code": "SIC-COM",
+      "ticket_type": [
+        "denuncia",
+        "queja"
+      ],
+      "document_source": "Ley 1340 de 2009 - Protección de la Competencia",
+      "norma_tipo": "ley",
+      "norma_numero": "1340",
+      "norma_anio": 2009,
+      "temas": [
+        "competencia",
+        "practicas_restrictivas",
+        "abuso_posicion_dominante"
+      ]
+    }
+  ]
+}
