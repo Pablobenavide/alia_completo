@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { cargarDocumentoInterno } from '../documentos.service';
-import Button from '../../../components/Button'; // Assuming basic components exist
 
 const CargaDocumentos = ({ idOrganizacion }) => {
   const [file, setFile] = useState(null);
