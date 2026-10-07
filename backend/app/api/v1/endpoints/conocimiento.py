@@ -7,11 +7,12 @@ from pathlib import Path
 import os
 import uuid
 
-from llama_index.core import Document
-from llama_index.core.node_parser import SentenceSplitter
-
 from app.modules.conocimiento.normativa.batch_loader import BatchLoader
-from app.modules.conocimiento.normativa.constants import CHUNK_SIZE
+from app.modules.conocimiento.document_manager import (
+    DocumentManager,
+    ResultadoCargaDocumento,
+    FORMATOS_SOPORTADOS,
+)
 
 router = APIRouter(prefix="/conocimiento", tags=["Base de Conocimiento"])
 
@@ -25,12 +26,9 @@ class MarcoNormativoResponse(BaseModel):
 @router.post("/marco-normativo/cargar", response_model=MarcoNormativoResponse)
 async def cargar_marco_normativo(
     force_reload: bool = False,
-    # TODO: Inyectar dependencias de auth aquí para requerir rol 'DEV' o 'ADMIN'
+
 ):
-    """
-    (Solo Admins/Devs) Ejecuta el pipeline completo del marco normativo nacional (SIC).
-    Limpia, segmenta y almacena en la colección compartida de ChromaDB.
-    """
+
     try:
         loader = BatchLoader()
         result = loader.load_full_marco_pipeline(force_reload=force_reload)
@@ -39,73 +37,133 @@ async def cargar_marco_normativo(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# Extensiones soportadas (informativo para el frontend)
+EXTENSIONES_PERMITIDAS = {ext.lstrip(".") for ext in FORMATOS_SOPORTADOS}
+
+
 @router.post("/organizacion/documento/cargar")
 async def cargar_documento_interno(
-    # TODO: Inyectar dependencia del usuario actual para obtener su id_organizacion real
-    # current_user = Depends(get_current_user),
-    
     file: UploadFile = File(...),
     department_code: str = Form(...),
     ticket_type: str = Form(...),
-    id_organizacion: str = Form(..., description="Temporalmente por Form, luego será por Auth token"),
+    id_organizacion: str = Form(
+        ..., description="Temporalmente por Form, luego será por Auth token"
+    ),
+    descripcion: Optional[str] = Form(
+        None, description="Descripción opcional del documento"
+    ),
 ):
-    """
-    (Usuario Maestro) Carga un documento interno de la empresa, lo segmenta (chunks más pequeños)
-    y lo almacena en la colección AISLADA de la organización.
-    """
-    # 1. Validar que el archivo sea txt o pdf (para este ejemplo asumimos TXT)
-    if not file.filename.endswith('.txt'):
-        raise HTTPException(status_code=400, detail="Por ahora solo se soportan archivos .txt")
-        
-    temp_file_path = None
+    # 1. Validar formato
+    nombre_archivo = file.filename or "sin_nombre"
+    extension = Path(nombre_archivo).suffix.lower()
+
+    if extension not in FORMATOS_SOPORTADOS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Formato '{extension}' no soportado. "
+                f"Formatos aceptados: {', '.join(sorted(FORMATOS_SOPORTADOS))}"
+            ),
+        )
+
     try:
-        # 2. Guardar temporalmente
-        fd, temp_file_path = tempfile.mkstemp(suffix=".txt")
-        with os.fdopen(fd, "wb") as f:
-            shutil.copyfileobj(file.file, f)
-            
-        with open(temp_file_path, "r", encoding="utf-8") as f:
-            content = f.read()
-            
-        # 3. Crear LlamaIndex Document con los metadatos que dicta la lógica de negocio
-        doc = Document(
-            text=content,
-            metadata={
-                "id_marco_normativo": "none", # Es interno, no pertenece al marco nacional
-                "id_organizacion": id_organizacion,
-                "tipo_documento": "interno",
-                "department_code": department_code,
-                "ticket_type": ticket_type, # Puede ser CSV o string según el uso
-                "document_source": file.filename,
-            }
-        )
-        
-        # 4. Chunking (Más pequeño para internos)
-        # 512 tokens en vez de 1024 para ser más directos con manuales internos
-        splitter = SentenceSplitter(chunk_size=512, chunk_overlap=50)
-        nodes = splitter.get_nodes_from_documents([doc])
-        
-        # Asignar un ID consistente a los chunks para no duplicar si suben el mismo doc
-        # Para un caso real, un hash del contenido ayudaría a evitar dupes si cambian el nombre
-        for i, node in enumerate(nodes):
-            node.id_ = f"{id_organizacion}_{file.filename}_chunk_{i}"
-            
-        # 5. Cargar a ChromaDB
-        loader = BatchLoader()
-        result = loader.load_org_documents(
+        # 2. Leer el contenido del archivo
+        contenido_bytes = await file.read()
+
+        if not contenido_bytes:
+            raise HTTPException(status_code=400, detail="El archivo está vacío.")
+
+        # 3. Procesar usando el DocumentManager
+        manager = DocumentManager()
+        resultado = manager.cargar_desde_bytes(
+            contenido_bytes=contenido_bytes,
+            nombre_archivo=nombre_archivo,
             id_organizacion=id_organizacion,
-            nodes=nodes
+            department_code=department_code,
+            ticket_type=ticket_type,
+            descripcion=descripcion,
         )
-        
+
         return {
             "status": "success",
-            "message": "Documento procesado e indexado correctamente.",
-            "details": result
+            "message": resultado.mensaje,
+            "details": {
+                "nombre_archivo": resultado.nombre_archivo,
+                "formato": resultado.formato,
+                "chunks_generados": resultado.chunks_generados,
+                "chunks_almacenados": resultado.chunks_almacenados,
+                "total_en_coleccion": resultado.total_en_coleccion,
+                "hash_contenido": resultado.hash_contenido,
+            },
         }
-        
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except ImportError as e:
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                f"Dependencia faltante para procesar '{extension}': {str(e)}. "
+                f"Instale el paquete correspondiente."
+            ),
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        # 6. Limpieza
-        if temp_file_path and os.path.exists(temp_file_path):
-            os.remove(temp_file_path)
+
+
+@router.get("/organizacion/{id_organizacion}/documentos")
+async def listar_documentos_organizacion(id_organizacion: str):
+    try:
+        manager = DocumentManager()
+        documentos = manager.listar_documentos(id_organizacion)
+        return {
+            "status": "success",
+            "id_organizacion": id_organizacion,
+            "total_documentos": len(documentos),
+            "documentos": documentos,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/organizacion/{id_organizacion}/documento/{nombre_archivo}")
+async def eliminar_documento_organizacion(
+    id_organizacion: str, nombre_archivo: str
+):
+    try:
+        manager = DocumentManager()
+        resultado = manager.eliminar_documento(id_organizacion, nombre_archivo)
+
+        if resultado["status"] == "error":
+            raise HTTPException(status_code=404, detail=resultado["mensaje"])
+
+        return resultado
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/organizacion/{id_organizacion}/estadisticas")
+async def obtener_estadisticas_organizacion(id_organizacion: str):
+
+    try:
+        manager = DocumentManager()
+        stats = manager.obtener_estadisticas(id_organizacion)
+        return {"status": "success", **stats}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/formatos-soportados")
+async def obtener_formatos_soportados():
+    
+    return {
+        "formatos": sorted(FORMATOS_SOPORTADOS),
+        "descripcion": {
+            ".txt": "Archivo de texto plano",
+            ".pdf": "Documento PDF",
+            ".docx": "Documento Word",
+            ".pptx": "Presentación PowerPoint",
+        },
+    }
