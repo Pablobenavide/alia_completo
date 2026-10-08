@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel
 from typing import Optional, Any
 import shutil
@@ -19,7 +19,11 @@ from app.modules.conocimiento.document_manager import (
     ResultadoCargaDocumento,
     FORMATOS_SOPORTADOS,
 )
-from app.modules.seguridad.roles import Rol
+from app.modules.seguridad.dependencies import (
+    exigir_misma_organizacion,
+    exigir_rol,
+    obtener_usuario_actual,
+)
 
 router = APIRouter(prefix="/conocimiento", tags=["Base de Conocimiento"])
 
@@ -37,8 +41,9 @@ class MarcoNormativoResponse(BaseModel):
 )
 async def cargar_marco_normativo(
     force_reload: bool = False,
-
+    usuario: dict = Depends(obtener_usuario_actual),
 ):
+    exigir_rol(usuario, "MAESTRO")
 
     try:
         loader = BatchLoader()
@@ -59,15 +64,16 @@ async def cargar_documento_interno(
     file: UploadFile = File(...),
     department_code: str = Form(...),
     ticket_type: str = Form(...),
-    id_organizacion: Optional[str] = Form(None),
+    id_organizacion: str = Form(
+        ..., description="Organización asociada al usuario autenticado"
+    ),
     descripcion: Optional[str] = Form(
         None, description="Descripción opcional del documento"
     ),
-    usuario: UsuarioActual = Depends(require_roles(Rol.MAESTRO)),
+    usuario: dict = Depends(obtener_usuario_actual),
 ):
-    if id_organizacion is not None:
-        validar_organizacion(usuario, id_organizacion)
-    id_organizacion = usuario.id_organizacion
+    exigir_rol(usuario, "MAESTRO")
+    exigir_misma_organizacion(id_organizacion, usuario)
 
     # 1. Validar formato
     nombre_archivo = file.filename or "sin_nombre"
@@ -94,7 +100,7 @@ async def cargar_documento_interno(
         resultado = manager.cargar_desde_bytes(
             contenido_bytes=contenido_bytes,
             nombre_archivo=nombre_archivo,
-            id_organizacion=id_organizacion,
+            id_organizacion=str(usuario["id_organizacion"]),
             department_code=department_code,
             ticket_type=ticket_type,
             descripcion=descripcion,
@@ -130,15 +136,15 @@ async def cargar_documento_interno(
 @router.get("/organizacion/{id_organizacion}/documentos")
 async def listar_documentos_organizacion(
     id_organizacion: str,
-    usuario: UsuarioActual = Depends(require_roles(Rol.MAESTRO)),
+    usuario: dict = Depends(obtener_usuario_actual),
 ):
-    validar_organizacion(usuario, id_organizacion)
+    exigir_misma_organizacion(id_organizacion, usuario)
     try:
         manager = DocumentManager()
-        documentos = manager.listar_documentos(id_organizacion)
+        documentos = manager.listar_documentos(str(usuario["id_organizacion"]))
         return {
             "status": "success",
-            "id_organizacion": id_organizacion,
+            "id_organizacion": str(usuario["id_organizacion"]),
             "total_documentos": len(documentos),
             "documentos": documentos,
         }
@@ -152,12 +158,15 @@ async def listar_documentos_organizacion(
 async def eliminar_documento_organizacion(
     id_organizacion: str,
     nombre_archivo: str,
-    usuario: UsuarioActual = Depends(require_roles(Rol.MAESTRO)),
+    usuario: dict = Depends(obtener_usuario_actual),
 ):
-    validar_organizacion(usuario, id_organizacion)
+    exigir_rol(usuario, "MAESTRO")
+    exigir_misma_organizacion(id_organizacion, usuario)
     try:
         manager = DocumentManager()
-        resultado = manager.eliminar_documento(id_organizacion, nombre_archivo)
+        resultado = manager.eliminar_documento(
+            str(usuario["id_organizacion"]), nombre_archivo
+        )
 
         if resultado["status"] == "error":
             raise HTTPException(status_code=404, detail=resultado["mensaje"])
@@ -172,13 +181,13 @@ async def eliminar_documento_organizacion(
 @router.get("/organizacion/{id_organizacion}/estadisticas")
 async def obtener_estadisticas_organizacion(
     id_organizacion: str,
-    usuario: UsuarioActual = Depends(require_roles(Rol.MAESTRO)),
+    usuario: dict = Depends(obtener_usuario_actual),
 ):
-    validar_organizacion(usuario, id_organizacion)
+    exigir_misma_organizacion(id_organizacion, usuario)
 
     try:
         manager = DocumentManager()
-        stats = manager.obtener_estadisticas(id_organizacion)
+        stats = manager.obtener_estadisticas(str(usuario["id_organizacion"]))
         return {"status": "success", **stats}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -186,7 +195,7 @@ async def obtener_estadisticas_organizacion(
 
 @router.get("/formatos-soportados")
 async def obtener_formatos_soportados(
-    usuario: UsuarioActual = Depends(get_current_user),
+    usuario: dict = Depends(obtener_usuario_actual),
 ):
     
     return {

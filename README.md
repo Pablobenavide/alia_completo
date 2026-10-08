@@ -99,21 +99,21 @@ cd backend
 pip install -r requirements.txt
 ```
 
-3. Levanta la infraestructura con Docker Compose:
+3. Copia `docker-compose.env.example` a `.env` en la raíz y configura
+   contraseñas aleatorias, diferentes y no vacías para PostgreSQL y pgAdmin.
+   Usa los mismos valores de PostgreSQL que configuraste en `backend/.env`:
 
 ```bash
-docker-compose up --build
+cp docker-compose.env.example .env
+docker-compose up -d
 ```
 
-4. Configura `backend/.env`, aplica las migraciones SQL en PostgreSQL e inicia
-   la API:
+Los puertos publicados de PostgreSQL, pgAdmin y Chroma están limitados a
+`127.0.0.1`; no los expongas directamente a redes no confiables. La API exige
+un token Bearer de un usuario activo, limita las consultas a su organización y
+reserva la modificación de documentos y plantillas al rol `MAESTRO`.
 
-```bash
-cd backend
-uvicorn app.main:app --reload --port 8001
-```
-
-5. En otra terminal, configura `frontend/.env`, instala y ejecuta el frontend:
+4. En otra terminal, instala y ejecuta el frontend:
 
 ```bash
 cd frontend
@@ -176,3 +176,17 @@ Consulta `docs/docs/Arquitectura_de_Componentes.md` para más detalles.
 ## Estado del proyecto
 
 Proyecto en desarrollo activo, con foco en la definición y validación del flujo de atención a PQRs con apoyo de IA, seguridad multi-organización y cumplimiento de SLA.
+
+## Asignación de analistas a supervisores
+
+Aplicar `backend/app/db/migrations/003_supervisor_assignment.sql` después de
+`001_init.sql` y `002_init.sql`. La migración limita las asignaciones a
+supervisores activos de la misma organización y crea el historial de cambios.
+
+Los endpoints de usuarios requieren un token Bearer válido. Un usuario maestro
+puede consultar analistas y supervisores de su organización, cambiar o quitar
+la asignación con `PUT /api/v1/usuarios/{id_analista}/supervisor` enviando
+`{"id_supervisor": "<UUID>"}` o `{"id_supervisor": null}`, y consultar el
+historial en `GET /api/v1/usuarios/{id_analista}/historial-asignacion`.
+Un supervisor consulta únicamente sus analistas asignados mediante
+`GET /api/v1/usuarios/mi-equipo`.

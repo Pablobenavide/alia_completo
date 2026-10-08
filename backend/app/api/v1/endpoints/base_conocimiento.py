@@ -2,6 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from typing import Optional
 
+from app.modules.seguridad.dependencies import (
+    exigir_misma_organizacion,
+    obtener_usuario_actual,
+)
 from app.modules.rag.service import RAGOrchestrationService
 from app.modules.rag.retriever import RAGContextRetriever
 from app.api.v1.endpoints.auth import (
@@ -60,14 +64,14 @@ class GenerarBorradorRequest(BaseModel):
 @router.post("/buscar-contexto")
 async def buscar_contexto_normativo(
     request: BusquedaContextoRequest,
-    usuario: UsuarioActual = Depends(require_permission("ia:consultar_contexto")),
+    usuario: dict = Depends(obtener_usuario_actual),
 ):
-    validar_organizacion(usuario, request.id_organizacion)
+    exigir_misma_organizacion(request.id_organizacion, usuario)
     try:
         service = RAGOrchestrationService()
         contexto = service.buscar_contexto_para_pqr(
             texto_pqr=request.texto_consulta,
-            id_organizacion=request.id_organizacion,
+            id_organizacion=str(usuario["id_organizacion"]),
             area=request.area,
             tipo_solicitud=request.tipo_solicitud,
         )
@@ -107,15 +111,15 @@ async def buscar_contexto_normativo(
 @router.post("/generar-borrador")
 async def generar_borrador_respuesta(
     request: GenerarBorradorRequest,
-    usuario: UsuarioActual = Depends(require_permission("ia:validar_borradores")),
+    usuario: dict = Depends(obtener_usuario_actual),
 ):
-    validar_organizacion(usuario, request.id_organizacion)
+    exigir_misma_organizacion(request.id_organizacion, usuario)
 
     try:
         service = RAGOrchestrationService()
         resultado = await service.generar_borrador_respuesta(
             texto_pqr=request.texto_pqr,
-            id_organizacion=request.id_organizacion,
+            id_organizacion=str(usuario["id_organizacion"]),
             area=request.area,
             tipo_solicitud=request.tipo_solicitud,
             variables_sistema=request.variables_sistema,
