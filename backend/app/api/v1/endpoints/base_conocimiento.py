@@ -8,6 +8,11 @@ from app.modules.seguridad.dependencies import (
 )
 from app.modules.rag.service import RAGOrchestrationService
 from app.modules.rag.retriever import RAGContextRetriever
+from app.api.v1.endpoints.auth import (
+    UsuarioActual,
+    require_permission,
+    validar_organizacion,
+)
 
 router = APIRouter(prefix="/base-conocimiento", tags=["RAG / Base de Conocimiento"])
 

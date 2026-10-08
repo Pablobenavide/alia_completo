@@ -7,6 +7,12 @@ from pathlib import Path
 import os
 import uuid
 
+from app.api.v1.endpoints.auth import (
+    UsuarioActual,
+    get_current_user,
+    require_roles,
+    validar_organizacion,
+)
 from app.modules.conocimiento.normativa.batch_loader import BatchLoader
 from app.modules.conocimiento.document_manager import (
     DocumentManager,
@@ -28,7 +34,11 @@ class MarcoNormativoResponse(BaseModel):
     storage: Optional[dict] = None
 
 
-@router.post("/marco-normativo/cargar", response_model=MarcoNormativoResponse)
+@router.post(
+    "/marco-normativo/cargar",
+    response_model=MarcoNormativoResponse,
+    dependencies=[Depends(require_roles(Rol.MAESTRO))],
+)
 async def cargar_marco_normativo(
     force_reload: bool = False,
     usuario: dict = Depends(obtener_usuario_actual),
@@ -47,7 +57,9 @@ async def cargar_marco_normativo(
 EXTENSIONES_PERMITIDAS = {ext.lstrip(".") for ext in FORMATOS_SOPORTADOS}
 
 
-@router.post("/organizacion/documento/cargar")
+@router.post(
+    "/organizacion/documento/cargar",
+)
 async def cargar_documento_interno(
     file: UploadFile = File(...),
     department_code: str = Form(...),
@@ -140,7 +152,9 @@ async def listar_documentos_organizacion(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/organizacion/{id_organizacion}/documento/{nombre_archivo}")
+@router.delete(
+    "/organizacion/{id_organizacion}/documento/{nombre_archivo}",
+)
 async def eliminar_documento_organizacion(
     id_organizacion: str,
     nombre_archivo: str,

@@ -9,6 +9,12 @@ from app.modules.seguridad.dependencies import (
     obtener_usuario_actual,
 )
 from sqlalchemy.orm import Session
+from app.api.v1.endpoints.auth import (
+    UsuarioActual,
+    require_roles,
+    validar_organizacion,
+)
+from app.modules.seguridad.roles import Rol
 
 router = APIRouter(prefix="/plantillas", tags=["Plantillas de Respuesta"])
 
