@@ -1,9 +1,14 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from typing import Optional
 
 from app.modules.rag.service import RAGOrchestrationService
 from app.modules.rag.retriever import RAGContextRetriever
+from app.api.v1.endpoints.auth import (
+    UsuarioActual,
+    require_permission,
+    validar_organizacion,
+)
 
 router = APIRouter(prefix="/base-conocimiento", tags=["RAG / Base de Conocimiento"])
 
@@ -53,7 +58,11 @@ class GenerarBorradorRequest(BaseModel):
 
 
 @router.post("/buscar-contexto")
-async def buscar_contexto_normativo(request: BusquedaContextoRequest):
+async def buscar_contexto_normativo(
+    request: BusquedaContextoRequest,
+    usuario: UsuarioActual = Depends(require_permission("ia:consultar_contexto")),
+):
+    validar_organizacion(usuario, request.id_organizacion)
     try:
         service = RAGOrchestrationService()
         contexto = service.buscar_contexto_para_pqr(
@@ -96,7 +105,11 @@ async def buscar_contexto_normativo(request: BusquedaContextoRequest):
 
 
 @router.post("/generar-borrador")
-async def generar_borrador_respuesta(request: GenerarBorradorRequest):
+async def generar_borrador_respuesta(
+    request: GenerarBorradorRequest,
+    usuario: UsuarioActual = Depends(require_permission("ia:validar_borradores")),
+):
+    validar_organizacion(usuario, request.id_organizacion)
 
     try:
         service = RAGOrchestrationService()

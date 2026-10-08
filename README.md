@@ -105,7 +105,15 @@ pip install -r requirements.txt
 docker-compose up --build
 ```
 
-4. En otra terminal, instala y ejecuta el frontend:
+4. Configura `backend/.env`, aplica las migraciones SQL en PostgreSQL e inicia
+   la API:
+
+```bash
+cd backend
+uvicorn app.main:app --reload --port 8001
+```
+
+5. En otra terminal, configura `frontend/.env`, instala y ejecuta el frontend:
 
 ```bash
 cd frontend
@@ -122,6 +130,33 @@ La aplicación permite gestionar PQRs desde un flujo sencillo:
 3. Asignar prioridad o responsable
 4. Generar una respuesta o acción recomendada
 5. Dar seguimiento hasta cierre del caso
+
+## Autenticación y permisos
+
+El backend expone `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`,
+`POST /api/v1/auth/logout` y `GET /api/v1/auth/me`. El inicio de sesión entrega
+tokens de acceso y renovación; el frontend los renueva al recibir un `401` y
+revoca la sesión al cerrar sesión. Las contraseñas se verifican con bcrypt
+(hash `bcrypt_sha256`, compatible con hashes bcrypt existentes).
+
+Antes de iniciar la API, aplica las migraciones en orden (`001_init.sql`,
+`002_init.sql` y `003_auth_sessions.sql`) a PostgreSQL. La tercera migración
+crea las sesiones revocables y el historial de inicios/cierres de sesión.
+Configura `JWT_SECRET_KEY` con un secreto aleatorio fuerte y define
+`JWT_ALGORITHM`, `JWT_EXPIRATION_MINUTES` y `JWT_REFRESH_EXPIRATION_DAYS` en
+`backend/.env`; no uses los valores vacíos de `.env.example` en producción.
+Los usuarios deben existir en `usuario_sistema` y tener la contraseña guardada
+como hash, nunca como texto plano.
+
+Todos los endpoints funcionales incluidos requieren un token vigente. El rol y
+la organización se vuelven a contrastar con el usuario activo en cada petición;
+los endpoints con organización en ruta o cuerpo comparan ese valor con el token.
+Ningún rol, incluido MAESTRO, puede operar sobre otra organización. La matriz
+de permisos está centralizada en
+[`backend/app/modules/seguridad/permissions.py`](backend/app/modules/seguridad/permissions.py).
+Para iniciar el backend en desarrollo usa el puerto `8001` (el puerto `8000`
+está reservado para ChromaDB en Docker); el frontend toma la URL desde
+`VITE_API_URL` en `frontend/.env`.
 
 ## Arquitectura
 
@@ -141,4 +176,3 @@ Consulta `docs/docs/Arquitectura_de_Componentes.md` para más detalles.
 ## Estado del proyecto
 
 Proyecto en desarrollo activo, con foco en la definición y validación del flujo de atención a PQRs con apoyo de IA, seguridad multi-organización y cumplimiento de SLA.
-
