@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     jwt_secret_key: str
     jwt_algorithm: str
     jwt_expiration_minutes: int
+    jwt_refresh_expiration_days: int
 
     class Config:
         env_file = ".env"

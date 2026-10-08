@@ -3,6 +3,11 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 from app.db.postgres import get_db
 from app.models.plantilla_respuesta import PlantillaRespuesta
+from app.modules.seguridad.dependencies import (
+    exigir_misma_organizacion,
+    exigir_rol,
+    obtener_usuario_actual,
+)
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/plantillas", tags=["Plantillas de Respuesta"])
@@ -27,9 +32,16 @@ class PlantillaResponse(PlantillaCreate):
         from_attributes = True
 
 @router.post("/", response_model=PlantillaResponse)
-def crear_plantilla(plantilla: PlantillaCreate):
+def crear_plantilla(
+    plantilla: PlantillaCreate,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_rol(usuario, "MAESTRO")
+    exigir_misma_organizacion(plantilla.id_organizacion, usuario)
     with get_db() as db:
-        nueva_plantilla = PlantillaRespuesta(**plantilla.model_dump())
+        datos = plantilla.model_dump()
+        datos["id_organizacion"] = str(usuario["id_organizacion"])
+        nueva_plantilla = PlantillaRespuesta(**datos)
         db.add(nueva_plantilla)
         try:
             db.commit()
@@ -41,20 +53,39 @@ def crear_plantilla(plantilla: PlantillaCreate):
 
 
 @router.get("/organizacion/{id_organizacion}", response_model=List[PlantillaResponse])
-def listar_plantillas(id_organizacion: str, activa: Optional[bool] = None):
+def listar_plantillas(
+    id_organizacion: str,
+    activa: Optional[bool] = None,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_misma_organizacion(id_organizacion, usuario)
 
     with get_db() as db:
-        query = db.query(PlantillaRespuesta).filter(PlantillaRespuesta.id_organizacion == id_organizacion)
+        query = db.query(PlantillaRespuesta).filter(
+            PlantillaRespuesta.id_organizacion == str(usuario["id_organizacion"])
+        )
         if activa is not None:
             query = query.filter(PlantillaRespuesta.activa == activa)
         return query.all()
 
 
 @router.put("/{plantilla_id}", response_model=PlantillaResponse)
-def actualizar_plantilla(plantilla_id: int, datos: PlantillaUpdate):
+def actualizar_plantilla(
+    plantilla_id: int,
+    datos: PlantillaUpdate,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_rol(usuario, "MAESTRO")
 
     with get_db() as db:
-        plantilla = db.query(PlantillaRespuesta).filter(PlantillaRespuesta.id == plantilla_id).first()
+        plantilla = (
+            db.query(PlantillaRespuesta)
+            .filter(
+                PlantillaRespuesta.id == plantilla_id,
+                PlantillaRespuesta.id_organizacion == str(usuario["id_organizacion"]),
+            )
+            .first()
+        )
         if not plantilla:
             raise HTTPException(status_code=404, detail="Plantilla no encontrada")
             
@@ -71,10 +102,21 @@ def actualizar_plantilla(plantilla_id: int, datos: PlantillaUpdate):
 
 
 @router.delete("/{plantilla_id}")
-def eliminar_plantilla(plantilla_id: int):
+def eliminar_plantilla(
+    plantilla_id: int,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_rol(usuario, "MAESTRO")
 
     with get_db() as db:
-        plantilla = db.query(PlantillaRespuesta).filter(PlantillaRespuesta.id == plantilla_id).first()
+        plantilla = (
+            db.query(PlantillaRespuesta)
+            .filter(
+                PlantillaRespuesta.id == plantilla_id,
+                PlantillaRespuesta.id_organizacion == str(usuario["id_organizacion"]),
+            )
+            .first()
+        )
         if not plantilla:
             raise HTTPException(status_code=404, detail="Plantilla no encontrada")
             
