@@ -19,7 +19,7 @@ export default function PlantillasRespuesta({ user }) {
   const [toastType, setToastType] = useState('success')
 
   const [plantillas, setPlantillas] = useState([])
-  const [cargando, setCargando] = useState(false)
+  const [cargando, setCargando] = useState(() => Boolean(user?.id_organizacion || leerSesion()?.id_organizacion))
   const [guardando, setGuardando] = useState(false)
 
   // Estado para inserción de marcadores desde la guía
@@ -59,8 +59,29 @@ export default function PlantillasRespuesta({ user }) {
   }, [idOrganizacion, mostrarToast])
 
   useEffect(() => {
-    cargarPlantillas()
-  }, [cargarPlantillas])
+    let cancel = false
+    if (!idOrganizacion) return
+
+    listarPlantillas(idOrganizacion)
+      .then((data) => {
+        if (!cancel) setPlantillas(data || [])
+      })
+      .catch((error) => {
+        if (!cancel) {
+          mostrarToast(
+            error.response?.data?.detail || error.message || 'Error al cargar las plantillas de la base de datos.',
+            'error'
+          )
+        }
+      })
+      .finally(() => {
+        if (!cancel) setCargando(false)
+      })
+
+    return () => {
+      cancel = true
+    }
+  }, [idOrganizacion, mostrarToast])
 
   const handleGuardarPlantilla = async (datos) => {
     if (!idOrganizacion) {

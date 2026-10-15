@@ -15,22 +15,29 @@ export default function Modal({
   headerBg = 'bg-background',
   showCloseIcon = true
 }) {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
   const [isClosing, setIsClosing] = useState(false)
-  const [shouldRender, setShouldRender] = useState(false)
+  const [shouldRender, setShouldRender] = useState(isOpen)
 
-  useEffect(() => {
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen)
     if (isOpen) {
       setShouldRender(true)
       setIsClosing(false)
     } else if (shouldRender) {
       setIsClosing(true)
+    }
+  }
+
+  useEffect(() => {
+    if (isClosing) {
       const timer = setTimeout(() => {
         setShouldRender(false)
         setIsClosing(false)
       }, 200) // matches our animation duration
       return () => clearTimeout(timer)
     }
-  }, [isOpen, shouldRender])
+  }, [isClosing])
 
   if (!shouldRender) return null
 

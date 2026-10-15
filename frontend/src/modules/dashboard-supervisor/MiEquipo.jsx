@@ -25,32 +25,37 @@ export default function MiEquipo() {
     setTimeout(() => setToast(null), 3500)
   }
 
-  const cargarEquipo = async () => {
-    try {
-      setCargando(true)
-      const data = await getMiEquipo()
-      const normalizados = (data || []).map((a) => ({
-        id: a.id_user,
-        name: a.full_name,
-        email: a.email,
-        time: 'activo hoy',
-        load: 0,
-        review: 0,
-        activo: a.activo,
-      }))
-      setAnalistas(normalizados)
-    } catch (error) {
-      showToast(
-        error.response?.data?.detail || error.message || 'No fue posible cargar el equipo.',
-        'error',
-      )
-    } finally {
-      setCargando(false)
-    }
-  }
-
   useEffect(() => {
-    cargarEquipo()
+    let cancel = false
+
+    getMiEquipo()
+      .then((data) => {
+        if (cancel) return
+        const normalizados = (data || []).map((a) => ({
+          id: a.id_user,
+          name: a.full_name,
+          email: a.email,
+          time: 'activo hoy',
+          load: 0,
+          review: 0,
+          activo: a.activo,
+        }))
+        setAnalistas(normalizados)
+      })
+      .catch((error) => {
+        if (cancel) return
+        showToast(
+          error.response?.data?.detail || error.message || 'No fue posible cargar el equipo.',
+          'error',
+        )
+      })
+      .finally(() => {
+        if (!cancel) setCargando(false)
+      })
+
+    return () => {
+      cancel = true
+    }
   }, [])
 
   const handleOpenReset = (e, analyst) => {
@@ -67,7 +72,7 @@ export default function MiEquipo() {
       const msg =
         error.response?.data?.detail || error.message || 'Error al restablecer la contraseña.'
       showToast(msg, 'error')
-      throw new Error(msg)
+      throw new Error(msg, { cause: error })
     }
   }
 

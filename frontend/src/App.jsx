@@ -42,7 +42,7 @@ function App() {
     }
 
     return () => window.removeEventListener('pqr:session-expired', handleExpiredSession)
-  }, [user?.access_token, validatedAccessToken])
+  }, [user?.access_token, user?.refresh_token, validatedAccessToken])
 
   const handleSetUser = (newSession) => {
     if (newSession) {

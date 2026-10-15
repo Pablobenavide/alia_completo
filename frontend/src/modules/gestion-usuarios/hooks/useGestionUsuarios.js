@@ -167,7 +167,7 @@ export function useGestionUsuarios() {
       const mensaje =
         error.response?.data?.detail || error.message || 'No fue posible restablecer la contraseña.'
       notificar(mensaje, 'error')
-      throw new Error(mensaje)
+      throw new Error(mensaje, { cause: error })
     }
   }
 

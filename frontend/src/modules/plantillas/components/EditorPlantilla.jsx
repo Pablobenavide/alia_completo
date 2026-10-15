@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { FiSave, FiX, FiCheckCircle } from 'react-icons/fi'
+import { FiSave, FiX } from 'react-icons/fi'
 
 export default function EditorPlantilla({
   plantillaEnEdicion,
@@ -9,14 +9,16 @@ export default function EditorPlantilla({
   marcadorAInsertar,
   onMarcadorConsumido,
 }) {
-  const [nombre, setNombre] = useState('')
-  const [tipoResolucion, setTipoResolucion] = useState('procedente')
-  const [contenido, setContenido] = useState('')
-  const [activa, setActiva] = useState(true)
+  const [prevPlantilla, setPrevPlantilla] = useState(plantillaEnEdicion)
+  const [nombre, setNombre] = useState(plantillaEnEdicion?.nombre || '')
+  const [tipoResolucion, setTipoResolucion] = useState(plantillaEnEdicion?.tipo_resolucion || 'procedente')
+  const [contenido, setContenido] = useState(plantillaEnEdicion?.contenido || '')
+  const [activa, setActiva] = useState(plantillaEnEdicion ? plantillaEnEdicion.activa !== false : true)
   const [errorValidacion, setErrorValidacion] = useState(null)
   const textareaRef = useRef(null)
 
-  useEffect(() => {
+  if (plantillaEnEdicion !== prevPlantilla) {
+    setPrevPlantilla(plantillaEnEdicion)
     if (plantillaEnEdicion) {
       setNombre(plantillaEnEdicion.nombre || '')
       setTipoResolucion(plantillaEnEdicion.tipo_resolucion || 'procedente')
@@ -29,7 +31,7 @@ export default function EditorPlantilla({
       setActiva(true)
     }
     setErrorValidacion(null)
-  }, [plantillaEnEdicion])
+  }
 
   // Insertar marcador en la posición del cursor si viene desde la guía o botones
   useEffect(() => {
