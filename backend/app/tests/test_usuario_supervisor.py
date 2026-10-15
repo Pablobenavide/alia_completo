@@ -196,3 +196,88 @@ def test_supervisor_no_puede_asignar_usuarios():
         )
 
     assert error.value.status_code == 403
+
+
+def test_maestro_crea_analista_en_su_organizacion(monkeypatch):
+    class CreateResult:
+        def __init__(self, row=None):
+            self.row = row
+
+        def mappings(self):
+            return self
+
+        def first(self):
+            return self.row
+
+        def one(self):
+            return self.row
+
+    class Transaction:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+    class CreateDB:
+        def __init__(self):
+            self.insert_params = None
+
+        def begin(self):
+            return Transaction()
+
+        def execute(self, statement, params):
+            sql = str(statement)
+            if "INSERT INTO usuario_sistema" in sql:
+                self.insert_params = params
+                return CreateResult(
+                    {
+                        "id_user": ID_ANALISTA,
+                        "full_name": params["full_name"],
+                        "email": params["email"],
+                        "role": params["role"],
+                        "activo": True,
+                        "supervisor_asignado": params["id_supervisor"],
+                    }
+                )
+            return CreateResult({"id_user": ID_SUPERVISOR})
+
+    database = CreateDB()
+    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(database))
+    monkeypatch.setattr(usuarios, "hash_password", lambda password: f"hashed:{password}")
+    request = usuarios.CrearUsuario(
+        full_name="  Nuevo Analista  ",
+        email="NUEVO@EXAMPLE.TEST",
+        password="clave-segura",
+        role="ANALISTA",
+        id_supervisor=ID_SUPERVISOR,
+    )
+
+    response = usuarios.crear_usuario(request, master())
+
+    assert response["email"] == "nuevo@example.test"
+    assert response["role"] == "ANALISTA"
+    assert database.insert_params["id_organizacion"] == ID_ORGANIZACION
+    assert database.insert_params["id_supervisor"] == ID_SUPERVISOR
+    assert database.insert_params["password_hash"] == "hashed:clave-segura"
+
+
+def test_no_maestro_no_puede_crear_usuario():
+    request = usuarios.CrearUsuario(
+        full_name="Nuevo Analista",
+        email="nuevo@example.test",
+        password="clave-segura",
+        role="ANALISTA",
+    )
+
+    with pytest.raises(HTTPException) as error:
+        usuarios.crear_usuario(
+            request,
+            {
+                "id_user": ID_SUPERVISOR,
+                "id_organizacion": ID_ORGANIZACION,
+                "role": "SUPERVISOR",
+            },
+        )
+
+    assert error.value.status_code == 403

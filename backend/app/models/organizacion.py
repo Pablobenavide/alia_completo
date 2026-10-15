@@ -1,0 +1,24 @@
+from datetime import datetime, timezone
+import uuid
+from sqlalchemy import Column, String, DateTime, Text
+from sqlalchemy.dialects.postgresql import UUID
+from app.models.base import Base
+
+
+class Organizacion(Base):
+    __tablename__ = "organizacion"
+
+    id_organizacion = Column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    nombre_organizacion = Column(Text, nullable=False)
+    segmento_industria = Column(Text, nullable=True)
+    id_formulario = Column(Text, nullable=True)
+    estado_vinculo_formulario = Column(
+        Text, nullable=False, default="PENDIENTE"
+    )
+    fecha_creacion = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )

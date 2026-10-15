@@ -13,6 +13,7 @@ Ejecución:
     python -m pytest app/tests/test_rag_engine.py -v
 """
 
+import json
 import pytest
 from unittest.mock import MagicMock, patch
 
@@ -25,8 +26,19 @@ from app.modules.rag.retriever import (
     UMBRAL_RELEVANCIA,
 )
 from app.modules.rag.prompt_builder import PromptBuilder
+from app.modules.rag.service import _parsear_respuesta_llm
+from app.modules.contexto_empresarial.service import ContextoEmpresarialService
 
 # Fixtures
+
+@pytest.fixture(autouse=True)
+def mock_external_business_context(monkeypatch):
+    monkeypatch.setattr(
+        ContextoEmpresarialService,
+        "buscar_contexto",
+        lambda **_kwargs: [],
+    )
+
 
 @pytest.fixture
 def mock_smart_retriever():
@@ -124,6 +136,40 @@ class TestOrganizacionObligatoria:
                 id_organizacion="   ",
             )
 
+
+class TestRespuestaJsonLlM:
+    def test_acepta_json_estructurado_en_bloque_de_codigo(self):
+        payload = {
+            "decision": "parcial",
+            "resumen_reclamacion": "Resumen",
+            "respuesta_formal": "Respuesta",
+            "accion_solucion": "Acción",
+            "aspectos_procedentes": "Procede",
+            "aspectos_improcedentes": "No procede",
+        }
+        datos, decision = _parsear_respuesta_llm(
+            "```json\n" + json.dumps(payload) + "\n```"
+        )
+
+        assert datos == payload
+        assert decision == "parcial"
+
+    @pytest.mark.parametrize(
+        "response",
+        [
+            "No es JSON",
+            '{"decision":"procedente"}',
+            (
+                '{"decision":"sin_definir","resumen_reclamacion":"","'
+                '"respuesta_formal":"","accion_solucion":"","'
+                '"aspectos_procedentes":"","aspectos_improcedentes":""}'
+            ),
+        ],
+    )
+    def test_rechaza_respuesta_json_incompleta_o_invalida(self, response):
+        with pytest.raises(ValueError):
+            _parsear_respuesta_llm(response)
+
 # Test 2: Búsqueda de contexto con resultados
 
 class TestBusquedaConResultados:
@@ -176,6 +222,30 @@ class TestBusquedaConResultados:
         )
 
         assert "total_chunks" in resultado.stats
+
+    def test_contexto_empresarial_se_filtra_por_radicado_y_referencia(
+        self, retriever
+    ):
+        with patch.object(
+            ContextoEmpresarialService,
+            "buscar_contexto",
+            return_value=[
+                {"text": "Compra entregada", "source": "Compra", "sort_at": None}
+            ],
+        ) as buscar_contexto:
+            resultado = retriever.buscar_contexto(
+                query="mi compra",
+                id_organizacion="org-test-abc",
+                tracking_number="PET-20261014-ABC123",
+                external_reference="cliente-123",
+            )
+
+        buscar_contexto.assert_called_once_with(
+            id_organizacion="org-test-abc",
+            tracking_number="PET-20261014-ABC123",
+            external_reference="cliente-123",
+        )
+        assert resultado.fragmentos_empresariales[0].texto == "Compra entregada"
 
 # Test 3: Filtros por área y tipo de solicitud
 

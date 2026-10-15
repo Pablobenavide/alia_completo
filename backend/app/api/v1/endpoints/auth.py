@@ -1,4 +1,5 @@
 
+import hmac
 from datetime import datetime, timezone
 from typing import Annotated
 from uuid import uuid4
@@ -12,6 +13,7 @@ from app.core.config import settings
 from app.db.postgres import get_db
 from app.modules.seguridad.auth_service import (
     crear_token,
+    hash_password,
     verificar_password,
     verificar_token,
 )
@@ -35,12 +37,19 @@ class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1)
 
 
+class RestablecerContrasenaRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    token: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=1024)
+
+
 class SesionUsuario(BaseModel):
     id_user: str
     full_name: str
     email: str
     role: Rol
     id_organizacion: str
+    nombre_organizacion: str | None = None
     permisos: list[str]
     funciones: list[str]
 
@@ -66,6 +75,7 @@ def _usuario_desde_fila(fila) -> UsuarioActual:
         email=fila["email"],
         role=fila["role"],
         id_organizacion=str(fila["id_organizacion"]),
+        nombre_organizacion=fila.get("nombre_organizacion"),
         permisos=permisos,
         funciones=[NOMBRES_PERMISOS[permiso] for permiso in permisos],
     )
@@ -100,10 +110,11 @@ def login(request: LoginRequest):
         fila = db.execute(
             text(
                 """
-                SELECT id_user, full_name, email, password_hash, role,
-                       id_organizacion
-                FROM usuario_sistema
-                WHERE lower(email) = lower(:email) AND activo = TRUE
+                SELECT u.id_user, u.full_name, u.email, u.password_hash, u.role,
+                       u.id_organizacion, o.nombre_organizacion
+                FROM usuario_sistema AS u
+                JOIN organizacion AS o ON o.id_organizacion = u.id_organizacion
+                WHERE lower(u.email) = lower(:email) AND u.activo = TRUE
                 """
             ),
             {"email": request.email.strip()},
@@ -155,6 +166,83 @@ def login(request: LoginRequest):
         return respuesta
 
 
+@router.post("/restablecer-contrasena")
+def restablecer_contrasena(request: RestablecerContrasenaRequest):
+    if not settings.password_reset_mvp_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="El restablecimiento de contraseña no está habilitado.",
+        )
+    if not hmac.compare_digest(
+        request.token.encode("utf-8"),
+        settings.password_reset_mvp_token.encode("utf-8"),
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El token de restablecimiento no es válido.",
+        )
+
+    with get_db() as db:
+        usuario = db.execute(
+            text(
+                """
+                SELECT id_user
+                FROM usuario_sistema
+                WHERE lower(email) = lower(:email)
+                  AND role = 'MAESTRO'
+                  AND activo = TRUE
+                FOR UPDATE
+                """
+            ),
+            {"email": request.email.strip()},
+        ).mappings().first()
+        if usuario is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No se encontró una cuenta maestra activa con ese correo.",
+            )
+
+        db.execute(
+            text(
+                """
+                UPDATE usuario_sistema
+                SET password_hash = :password_hash
+                WHERE id_user = :id_user
+                """
+            ),
+            {
+                "password_hash": hash_password(request.new_password),
+                "id_user": usuario["id_user"],
+            },
+        )
+        db.execute(
+            text(
+                """
+                UPDATE auth_session
+                SET revoked_at = now()
+                WHERE id_user = :id_user
+                  AND revoked_at IS NULL
+                """
+            ),
+            {"id_user": usuario["id_user"]},
+        )
+        db.execute(
+            text(
+                """
+                INSERT INTO password_reset_history (id_usuario, restablecido_por)
+                VALUES (:id_usuario, :restablecido_por)
+                """
+            ),
+            {
+                "id_usuario": usuario["id_user"],
+                "restablecido_por": usuario["id_user"],
+            },
+        )
+        db.commit()
+
+    return {"message": "La contraseña de la cuenta maestra fue restablecida."}
+
+
 @router.post("/refresh", response_model=TokenResponse)
 def renovar_sesion(request: RefreshRequest):
     try:
@@ -173,9 +261,11 @@ def renovar_sesion(request: RefreshRequest):
         fila = db.execute(
             text(
                 """
-                SELECT u.id_user, u.full_name, u.email, u.role, u.id_organizacion
+                SELECT u.id_user, u.full_name, u.email, u.role, u.id_organizacion,
+                       o.nombre_organizacion
                 FROM usuario_sistema u
                 JOIN auth_session s ON s.id_user = u.id_user
+                JOIN organizacion o ON o.id_organizacion = u.id_organizacion
                 WHERE s.id_session = :id_session
                   AND s.id_user = :id_user
                   AND s.refresh_jti = :refresh_jti
@@ -263,9 +353,11 @@ def get_current_user(
         fila = db.execute(
             text(
                 """
-                SELECT u.id_user, u.full_name, u.email, u.role, u.id_organizacion
+                SELECT u.id_user, u.full_name, u.email, u.role, u.id_organizacion,
+                       o.nombre_organizacion
                 FROM usuario_sistema u
                 JOIN auth_session s ON s.id_user = u.id_user
+                JOIN organizacion o ON o.id_organizacion = u.id_organizacion
                 WHERE s.id_session = :id_session
                   AND s.id_user = :id_user
                   AND s.revoked_at IS NULL

@@ -56,10 +56,11 @@ def create_client(monkeypatch, role="MAESTRO"):
 
 
 def auth_header(role="MAESTRO"):
-    token = crear_token(
+    token, _, _ = crear_token(
         str(ID_USUARIO),
         role,
         str(ID_ORGANIZACION),
+        "test-session-id",
     )
     return {"Authorization": f"Bearer {token}"}
 
@@ -84,10 +85,11 @@ def test_rutas_sensibles_rechazan_solicitudes_sin_autenticacion():
 
 def test_token_con_firma_invalida_es_rechazado(monkeypatch):
     client = create_client(monkeypatch)
-    token = crear_token(
+    token, _, _ = crear_token(
         str(ID_USUARIO),
         "MAESTRO",
         str(ID_ORGANIZACION),
+        "test-session-id",
     )
     token_alterado = f"{token[:-1]}{'A' if token[-1] != 'A' else 'B'}"
 

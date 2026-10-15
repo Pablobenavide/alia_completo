@@ -139,9 +139,12 @@ tokens de acceso y renovación; el frontend los renueva al recibir un `401` y
 revoca la sesión al cerrar sesión. Las contraseñas se verifican con bcrypt
 (hash `bcrypt_sha256`, compatible con hashes bcrypt existentes).
 
-Antes de iniciar la API, aplica las migraciones en orden (`001_init.sql`,
-`002_init.sql` y `003_auth_sessions.sql`) a PostgreSQL. La tercera migración
-crea las sesiones revocables y el historial de inicios/cierres de sesión.
+Antes de iniciar la API, aplica las migraciones en orden de nombre (`001_init.sql`,
+`002_init.sql`, `003_auth_sessions.sql`, `004_password_reset_history.sql`,
+`005_plantillas_respuesta.sql`, `006_durable_events.sql`,
+`007_external_business_data.sql` y `008_response_revision_history.sql`) a PostgreSQL.
+Las migraciones `006` a `008` persisten los eventos pendientes, el esquema de
+integración empresarial y el historial de respuestas revisadas.
 Configura `JWT_SECRET_KEY` con un secreto aleatorio fuerte y define
 `JWT_ALGORITHM`, `JWT_EXPIRATION_MINUTES` y `JWT_REFRESH_EXPIRATION_DAYS` en
 `backend/.env`; no uses los valores vacíos de `.env.example` en producción.
@@ -160,7 +163,10 @@ está reservado para ChromaDB en Docker); el frontend toma la URL desde
 
 ## Arquitectura
 
-El proyecto está diseñado con arquitectura de componentes separados:
+El backend sigue una arquitectura de **monolito modular orientado a eventos**:
+los módulos de dominio se despliegan como una sola aplicación FastAPI, pero son
+propietarios de sus reglas y contratos. No se introducen microservicios ni una
+cadena de capas genéricas entre la API y el dominio.
 
 - **Módulo de Seguridad**: autenticación y autorización multi-rol
 - **Módulo de Organizaciones**: aislamiento de datos por tenant
@@ -168,10 +174,38 @@ El proyecto está diseñado con arquitectura de componentes separados:
 - **Motor RAG**: procesamiento con IA y recuperación de contexto
 - **Módulo de Cumplimiento**: detección de datos sensibles
 - **Módulo de Asignación**: distribución automática de casos
-- **Gestor de Persistencia**: almacenamiento y trazabilidad
+- **Gestor de Persistencia**: borradores, métricas y trazabilidad
+- **Datos empresariales simulados**: consulta de cuentas, compras y casos en una base SQL
 - **Módulo de Reportes**: análisis y métricas
 
-Consulta `docs/docs/Arquitectura_de_Componentes.md` para más detalles.
+La recepción confirma el registro original y el evento de trabajo en una
+transacción PostgreSQL (outbox). Los workers asíncronos procesan sanitización,
+recuperación normativa/vectorial y empresarial, generación JSON con el LLM,
+ensamblado de plantilla, asignación y persistencia. Los fallos se reintentan y
+los que agotan intentos quedan en estado `FAILED`; el endpoint de estado los
+expone como `ERROR_PROCESAMIENTO`. El número de workers se controla con
+`EVENT_WORKER_CONCURRENCY`, sin añadir Redis ni un servicio operativo extra.
+`LLM_TIMEOUT_SECONDS` limita una llamada atascada antes de aplicar el reintento.
+
+La simulación empresarial consiste únicamente en una base de datos PostgreSQL
+conectada por SQL; no integra ni se conecta a AS400, CRM u otro sistema fuente.
+Sus tablas se crean en el esquema `external_system`. De forma predeterminada
+usan la misma instancia PostgreSQL del backend; `EXTERNAL_DATA_DATABASE_URL`
+permite apuntar a otra base SQL. Si se configura una base aparte, se aplica
+allí `007_external_business_data.sql`. El esquema ofrece `customer_profile`,
+`account`, `purchase` y `service_case` para cargar datos simulados. Se enlazan
+casos por radicado y registros por `external_reference`, siempre junto con
+`id_organizacion`.
+
+El analista guarda ediciones en `response_draft.edited_text`; cada edición y
+aprobación crea una versión inmutable en `response_revision`, y la aprobación
+registra el usuario responsable tanto en la revisión como en `reviewed_by_user`
+y `audit_log`. La trazabilidad se consulta en
+`GET /api/v1/recepcion/pqr/{tracking_number}/historial`, respetando la
+organización y la asignación del analista.
+
+Consulta `docs/docs/Arquitectura_de_Componentes.md` para el flujo y operación
+detallados.
 
 ## Estado del proyecto
 

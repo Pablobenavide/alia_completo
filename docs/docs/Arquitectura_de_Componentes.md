@@ -48,25 +48,25 @@ Componentes/actores externos: Sistema Origen, ChromaDB, PostgreSQL, API del LLM,
 
     -Entrada: el JSON del Sistema Origen (tracking_number, ticket_type, priority, department_code, due_date, sanitized_text, decision_justification) + una credencial de organización (clave de acceso propia por organización, no un token de usuario).
 
-    -Salida: un objeto de PQR validado, con id_organizacion ya resuelto, hacia el Motor RAG; un evento RECEIVED hacia el Gestor de Persistencia.
+    -Salida: un objeto de PQR validado, con id_organizacion ya resuelto, y una fila durable en la cola de eventos dentro de la misma transacción que conserva la reclamación original.
 
     -Depende de: Módulo de Organizaciones (para resolver qué organización corresponde a la credencial recibida).
 
-    -Expone a: Sistema Origen (es el único endpoint público sin sesión de usuario).
+    -Expone a: Sistema Origen a través del endpoint autenticado de recepción.
 
     -Punto de fallo: una credencial de organización inválida o ausente debe rechazar la solicitud aquí mismo, antes de gastar recursos en el resto del flujo.
 
 **Motor RAG**
 
-    -Entrada: el objeto de PQR validado + id_organizacion.
+    -Entrada: la PQR anonimizada, su organización y las referencias del sistema empresarial.
 
     -Salida: el borrador de texto (ia_draft_text) y los datos de consumo (prompt_tokens, completion_tokens, latency_ms, ai_model_version) hacia el Gestor de Persistencia.
 
-    -Depende de: ChromaDB (recuperación de contexto), Módulo de Cumplimiento (anonimización antes de generar), API del LLM (generación del texto).
+    -Depende de: ChromaDB, PostgreSQL del sistema empresarial (recuperación de contexto), Módulo de Cumplimiento (anonimización) y API del LLM.
 
     -Expone a: Módulo de Recepción (recibe de él) y Gestor de Persistencia (entrega a él).
 
-    -Punto de fallo: el más sensible del sistema — depende de tres servicios externos/semi-externos (ChromaDB, Cumplimiento, LLM) en un mismo flujo síncrono. Ver sección 4.
+    -Punto de fallo: los errores se propagan al worker durable y se reintentan; nunca se convierten en un borrador de éxito sin contexto.
 
 **Módulo de Cumplimiento**
 
@@ -100,7 +100,7 @@ Componentes/actores externos: Sistema Origen, ChromaDB, PostgreSQL, API del LLM,
 
     -Depende de: PostgreSQL, Módulo de Asignación.
 
-    -Expone a: todos los componentes que necesitan persistir o consultar estado — es el único componente autorizado a escribir en las tablas de negocio.
+    -Expone a: módulos de dominio. Cada módulo es propietario de sus escrituras y transacciones; no existe una capa de persistencia central que todo módulo deba atravesar.
 
 **Módulo de Alertas**
 
@@ -199,3 +199,87 @@ El id_organizacion es el dato que sostiene todo el aislamiento. Reglas fijas:
     -Componente afectado: Módulo de Alertas.
 
     -Efecto si ocurre: Las notificaciones de ese día no se generan; no hay reintento automático.
+
+## Arquitectura implementada: monolito modular por eventos
+
+La arquitectura objetivo es un único backend FastAPI desplegable y escalable
+por réplicas, dividido por capacidades de negocio (Recepción, Cumplimiento,
+RAG, Contexto Empresarial, Asignación, Persistencia, Seguridad y Reportes).
+No se usa una arquitectura por capas ni se introducen microservicios. Cada
+módulo ejecuta su lógica directamente y publica/consume contratos de dominio;
+la API solo valida la entrada y confirma la recepción.
+
+### Flujo y límites síncronos
+
+1. `POST /api/v1/recepcion/pqr` valida el JSON y persiste `original_text`,
+   metadatos, auditoría y un evento `PQRReceivedEvent` en la misma transacción
+   PostgreSQL. Devuelve `202 Accepted` con el radicado; no espera a Presidio,
+   ChromaDB, el sistema SQL externo ni al proveedor LLM.
+2. Workers asíncronos reclaman eventos con `FOR UPDATE SKIP LOCKED`, por lo
+   que pueden procesar varias PQR en paralelo o ejecutarse en varias réplicas.
+   La tabla `event_outbox` hace durable el trabajo frente a reinicios y aplica
+   reintentos con espera incremental. Los fallos agotados quedan como `FAILED`
+   y se reflejan como `ERROR_PROCESAMIENTO` en la consulta de estado.
+3. Cumplimiento anonimiza la PQR original y guarda `sanitized_text`. El RAG
+   consulta el índice normativo y el conocimiento vectorial de la organización,
+   y además consulta la base SQL simulada para recuperar los datos asociados al
+   radicado o a `external_reference`. Todo texto recuperado se vuelve a anonimizar
+   antes de incluirlo en el prompt.
+4. El LLM debe devolver JSON válido con decisión y campos de respuesta
+   explícitos. Una salida ausente o mal formada falla el evento y se reintenta;
+   no se crea un borrador con una decisión por defecto. La decisión elige la
+   plantilla activa y sus marcadores se ensamblan con la información del LLM y
+   las variables del ticket.
+5. Persistencia guarda de forma atómica el borrador, métricas, asignación y
+   trazabilidad. La visualización consulta `/api/v1/recepcion/bandeja` y el
+   estado del radicado. Las ediciones se guardan en
+   `response_draft.edited_text` y en `response_revision`; la aprobación guarda
+   el texto final y el usuario responsable (`reviewed_by_user` y `audit_log`).
+   La línea de tiempo se expone en
+   `GET /api/v1/recepcion/pqr/{tracking_number}/historial` con las mismas
+   restricciones de organización y asignación.
+
+### Datos empresariales y aislamiento
+
+`007_external_business_data.sql` crea el esquema `external_system` dentro de
+una base PostgreSQL, con tablas para perfiles de cliente, cuentas, compras y
+casos de ejemplo. Es una base SQL simulada: no conecta con AS400, CRM ni otros
+sistemas fuente y no sincroniza datos desde ellos. Las búsquedas reciben
+`id_organizacion` desde el usuario autenticado y combinan ese tenant con el
+radicado o la referencia de la simulación; nunca hacen una búsqueda global por número
+de cliente. `external_reference` es un campo opcional del JSON de recepción
+que permite enlazar el ticket con un cliente simulado sin inferir
+identificadores desde texto libre.
+
+Para poblar la base SQL simulada, insertar primero el perfil del cliente en
+`external_system.customer_profile`, después sus cuentas y compras, y por
+último los casos con el mismo `tracking_number` que la PQR. La clave
+`customer_reference` debe coincidir con `external_reference` del JSON y
+`id_organizacion` debe ser el UUID propietario del caso.
+
+Por defecto, la simulación usa la misma instancia PostgreSQL y esquema lógico
+separado, reduciendo el costo operacional. `EXTERNAL_DATA_DATABASE_URL` permite conectarse a una base PostgreSQL aparte;
+en ese caso se aplica la migración
+`007_external_business_data.sql` a esa base, y `006` y `008` permanecen en la
+base transaccional de PQR.
+
+### Operación
+
+- Aplicar en orden las migraciones `001` a `008` antes de arrancar el backend.
+- Ajustar `EVENT_WORKER_CONCURRENCY` según los límites del proveedor LLM y la
+  capacidad de PostgreSQL; el valor inicial es cuatro.
+- `EVENT_WORKER_POLL_INTERVAL_SECONDS` define el sondeo cuando no hay eventos;
+  `EVENT_WORKER_MAX_ATTEMPTS` limita reintentos antes de `FAILED`.
+- `LLM_TIMEOUT_SECONDS` evita mantener un evento ocupado indefinidamente por
+  una llamada del modelo sin respuesta.
+- Los eventos agotados se conservan como `FAILED` y se consultan por
+  `GET /api/v1/recepcion/pqr/{tracking_number}/estado`. Tras corregir la causa,
+  operaciones puede reencolarlos actualizando la fila correspondiente de
+  `event_outbox` a `RETRY`, restableciendo `attempts` y `available_at`.
+- La API y los workers comparten el mismo proceso para que el despliegue sea
+  sencillo. El outbox permite arrancar más réplicas sin perder ni reclamar
+  simultáneamente el mismo evento. Si se separan workers en despliegues futuros,
+  se ejecuta el mismo backend con un modo worker dedicado.
+- `original_text` contiene la reclamación original para su conservación y
+  auditoría; únicamente `sanitized_text` y contexto empresarial sanitizado
+  llegan al LLM.

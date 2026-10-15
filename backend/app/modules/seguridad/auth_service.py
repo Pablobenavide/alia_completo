@@ -17,7 +17,10 @@ def hash_password(password: str) -> str:
 
 
 def verificar_password(password_plano: str, password_hash: str) -> bool:
-    return pwd_context.verify(password_plano, password_hash)
+    try:
+        return pwd_context.verify(password_plano, password_hash)
+    except Exception:
+        return False
 
 
 def crear_token(
@@ -30,7 +33,7 @@ def crear_token(
 ) -> tuple[str, str, datetime]:
     hora = datetime.now(timezone.utc)
     if token_type == "refresh":
-        expiracion = hora + timedelta(days=settings.jwt_refresh_expiration_days)
+        expiracion = hora + timedelta(days=settings.jwt_refresh_expiration_hours)
     else:
         expiracion = hora + timedelta(minutes=settings.jwt_expiration_minutes)
 

@@ -4,6 +4,7 @@ from typing import Optional, List, Dict, Any
 
 from app.modules.conocimiento.normativa.smart_retriever import SmartRetriever
 from app.modules.conocimiento.normativa.vector_store import CollectionManager
+from app.modules.contexto_empresarial.service import ContextoEmpresarialService
 
 logger = logging.getLogger(__name__)
 
@@ -26,13 +27,18 @@ class FragmentoContexto:
 class ContextoNormativo:
     fragmentos_normativos: List[FragmentoContexto] = field(default_factory=list)
     fragmentos_internos: List[FragmentoContexto] = field(default_factory=list)
+    fragmentos_empresariales: List[FragmentoContexto] = field(default_factory=list)
     hay_contexto: bool = False
     mensaje_sin_contexto: str = ""
     stats: dict = field(default_factory=dict)
     
     @property
     def total_fragmentos(self) -> int:
-        return len(self.fragmentos_normativos) + len(self.fragmentos_internos)
+        return (
+            len(self.fragmentos_normativos)
+            + len(self.fragmentos_internos)
+            + len(self.fragmentos_empresariales)
+        )
     
     @property
     def texto_contexto_combinado(self) -> str:
@@ -52,6 +58,11 @@ class ContextoNormativo:
             for frag in self.fragmentos_internos:
                 fuente = frag.metadata.get("document_source", frag.metadata.get("nombre_archivo", "Base de Conocimiento"))
                 partes.append(f"[Fuente: {fuente}] (Relevancia: {frag.score:.2f})\n{frag.texto}\n")
+
+        if self.fragmentos_empresariales:
+            partes.append("=== DATOS OPERATIVOS DEL SISTEMA EMPRESARIAL ===")
+            for frag in self.fragmentos_empresariales:
+                partes.append(f"[Fuente: {frag.fuente}]\n{frag.texto}\n")
                 
         return "\n".join(partes)
 
@@ -69,7 +80,9 @@ class RAGContextRetriever:
         id_organizacion: str, 
         id_marco_normativo: Optional[str] = None, 
         area: Optional[str] = None, 
-        tipo_solicitud: Optional[str] = None
+        tipo_solicitud: Optional[str] = None,
+        tracking_number: Optional[str] = None,
+        external_reference: Optional[str] = None,
     ) -> ContextoNormativo:
 
         if not id_organizacion or not id_organizacion.strip():
@@ -84,44 +97,69 @@ class RAGContextRetriever:
             f"marco={id_marco_normativo}, área={area}, tipo={tipo_solicitud}"
         )
 
-        try:
+        resultados_brutos = self.retriever.retrieve_combined(
+            query_text=query,
+            id_organizacion=id_organizacion,
+            id_marco_normativo=id_marco_normativo or "sic-marco-normativo-colombia-v1",
+            department_code=area,
+            ticket_type=tipo_solicitud,
+        )
+            
+        fragmentos_normativos = self._mapear_a_fragmentos(
+            resultados_brutos.get("marco_normativo", []), "marco_normativo"
+        )
+        fragmentos_internos = self._mapear_a_fragmentos(
+            resultados_brutos.get("base_conocimiento", []), "base_conocimiento"
+        )
+        registros_empresariales = ContextoEmpresarialService.buscar_contexto(
+            id_organizacion=id_organizacion,
+            tracking_number=tracking_number or "",
+            external_reference=external_reference,
+        )
+        fragmentos_empresariales = [
+            FragmentoContexto(
+                texto=record["text"],
+                fuente=record["source"],
+                score=1.0,
+                metadata={"document_source": record["source"]},
+            )
+            for record in registros_empresariales
+        ]
 
-            resultados_brutos = self.retriever.retrieve_combined(
-                query_text=query,
-                id_organizacion=id_organizacion,
-                id_marco_normativo=id_marco_normativo or "sic-marco-normativo-colombia-v1",
-                department_code=area,
-                ticket_type=tipo_solicitud,
-            )
+        fragmentos_normativos = self._filtrar_por_relevancia(fragmentos_normativos, UMBRAL_RELEVANCIA)
+        fragmentos_internos = self._filtrar_por_relevancia(fragmentos_internos, UMBRAL_RELEVANCIA)
+        stats = dict(resultados_brutos.get("stats", {}))
+        chars_empresariales = sum(
+            len(fragmento.texto) for fragmento in fragmentos_empresariales
+        )
+        stats["chunks_empresariales"] = len(fragmentos_empresariales)
+        stats["total_chunks"] = stats.get("total_chunks", 0) + len(
+            fragmentos_empresariales
+        )
+        stats["total_chars"] = stats.get("total_chars", 0) + chars_empresariales
+        stats["estimated_context_tokens"] = (
+            stats.get("estimated_context_tokens", 0) + chars_empresariales // 4
+        )
             
-            fragmentos_normativos = self._mapear_a_fragmentos(
-                resultados_brutos.get("marco_normativo", []), "marco_normativo"
-            )
-            fragmentos_internos = self._mapear_a_fragmentos(
-                resultados_brutos.get("base_conocimiento", []), "base_conocimiento"
-            )
-            
-
-            fragmentos_normativos = self._filtrar_por_relevancia(fragmentos_normativos, UMBRAL_RELEVANCIA)
-            fragmentos_internos = self._filtrar_por_relevancia(fragmentos_internos, UMBRAL_RELEVANCIA)
-            
-            if not fragmentos_normativos and not fragmentos_internos:
-                logger.warning(f"No se encontró contexto relevante para la query en org {id_organizacion}.")
-                return self._construir_respuesta_sin_contexto(id_organizacion, area, tipo_solicitud)
-                
-            logger.info(f"Recuperados {len(fragmentos_normativos)} normativos y {len(fragmentos_internos)} internos.")
-            
-            return ContextoNormativo(
-                fragmentos_normativos=fragmentos_normativos,
-                fragmentos_internos=fragmentos_internos,
-                hay_contexto=True,
-                stats=resultados_brutos.get("stats", {})
-            )
-            
-        except Exception as e:
-            logger.error(f"Error al buscar contexto en RAG: {str(e)}", exc_info=True)
-            # En caso de error, retornar una respuesta sin contexto de manera graceful
+        if not fragmentos_normativos and not fragmentos_internos and not fragmentos_empresariales:
+            logger.warning(f"No se encontró contexto relevante para la query en org {id_organizacion}.")
             return self._construir_respuesta_sin_contexto(id_organizacion, area, tipo_solicitud)
+                
+        logger.info(
+            "Recuperados %s normativos, %s internos y %s registros empresariales.",
+            len(fragmentos_normativos),
+            len(fragmentos_internos),
+            len(fragmentos_empresariales),
+        )
+            
+        return ContextoNormativo(
+            fragmentos_normativos=fragmentos_normativos,
+            fragmentos_internos=fragmentos_internos,
+            fragmentos_empresariales=fragmentos_empresariales,
+            hay_contexto=True,
+            stats=stats,
+        )
+            
     
     def _mapear_a_fragmentos(self, resultados: List[Dict], tipo_fuente: str) -> List[FragmentoContexto]:
 

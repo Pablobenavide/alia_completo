@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     postgres_db: str
     postgres_host: str
     postgres_port: int
+    external_data_database_url: str | None = None
 
     chroma_host: str
     chroma_port: int
@@ -22,17 +23,27 @@ class Settings(BaseSettings):
     jwt_secret_key: str = Field(min_length=32)
     jwt_algorithm: str
     jwt_expiration_minutes: int
-    jwt_refresh_expiration_days: int
-
-    class Config:
-        env_file = ".env"
+    jwt_refresh_expiration_hours: int
+    password_reset_mvp_enabled: bool = False
+    password_reset_mvp_token: str = "123456"
+    event_worker_concurrency: int = Field(default=4, ge=1, le=32)
+    event_worker_poll_interval_seconds: float = Field(default=0.5, gt=0)
+    event_worker_max_attempts: int = Field(default=5, ge=1, le=20)
+    llm_timeout_seconds: float = Field(default=120, gt=0, le=600)
 
     @property
     def database_url(self) -> str:
+        host = self.postgres_host.strip()
+        if host == "localhost":
+            host = "127.0.0.1"
         return (
             f"postgresql://{self.postgres_user}:{self.postgres_password}"
-            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+            f"@{host}:{self.postgres_port}/{self.postgres_db}"
         )
+
+    @property
+    def external_data_url(self) -> str:
+        return self.external_data_database_url or self.database_url
 
 
 settings = Settings()

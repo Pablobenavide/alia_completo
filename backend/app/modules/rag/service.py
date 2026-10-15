@@ -1,9 +1,14 @@
 import logging
+import asyncio
+import json
+import re
+import time
 from typing import Optional
 from dataclasses import dataclass, field
 
 from llama_index.core.llms import ChatMessage, MessageRole
 
+from app.core.config import settings
 from app.modules.rag.retriever import RAGContextRetriever, ContextoNormativo
 from app.modules.rag.prompt_builder import PromptBuilder
 from app.modules.rag.llm_client import obtener_llm
@@ -11,6 +16,50 @@ from app.modules.rag.llm_client import obtener_llm
 logger = logging.getLogger(__name__)
 
 DEFAULT_MARCO_NORMATIVO = "sic-marco-normativo-colombia-v1"
+
+
+def _obtener_plantilla_respuesta(id_organizacion: str, decision: str) -> Optional[str]:
+    from app.db.postgres import get_db
+    from app.models.plantilla_respuesta import PlantillaRespuesta
+
+    with get_db() as db:
+        plantilla = db.query(PlantillaRespuesta).filter(
+            PlantillaRespuesta.id_organizacion == id_organizacion,
+            PlantillaRespuesta.tipo_resolucion == decision,
+            PlantillaRespuesta.activa.is_(True),
+        ).first()
+        return plantilla.contenido if plantilla else None
+
+
+def _parsear_respuesta_llm(respuesta: str) -> tuple[dict, str]:
+    respuesta_json = re.sub(
+        r"^\s*```(?:json)?\s*|\s*```\s*$",
+        "",
+        respuesta,
+        flags=re.IGNORECASE,
+    ).strip()
+    try:
+        datos = json.loads(respuesta_json)
+    except json.JSONDecodeError as error:
+        raise ValueError("El LLM no devolvió un objeto JSON válido.") from error
+
+    campos_requeridos = {
+        "decision",
+        "resumen_reclamacion",
+        "respuesta_formal",
+        "accion_solucion",
+        "aspectos_procedentes",
+        "aspectos_improcedentes",
+    }
+    if not isinstance(datos, dict) or not campos_requeridos.issubset(datos):
+        raise ValueError("El JSON del LLM no cumple la estructura de respuesta requerida.")
+    if any(not isinstance(datos[field], str) for field in campos_requeridos):
+        raise ValueError("Los campos de la respuesta JSON del LLM deben ser texto.")
+
+    decision = datos["decision"].strip().lower()
+    if decision not in {"procedente", "no_procedente", "parcial"}:
+        raise ValueError(f"Decisión de LLM no válida: {decision!r}.")
+    return datos, decision
 
 
 @dataclass
@@ -43,17 +92,19 @@ class RAGOrchestrationService:
         area: Optional[str] = None,
         tipo_solicitud: Optional[str] = None,
         variables_sistema: Optional[dict] = None,
+        external_reference: Optional[str] = None,
+        tracking_number: Optional[str] = None,
     ) -> ResultadoBorradorPQR:
-        import json
-        import re
-
         advertencias: list[str] = []
 
-        contexto = self.buscar_contexto_para_pqr(
-            texto_pqr=texto_pqr,
-            id_organizacion=id_organizacion,
-            area=area,
-            tipo_solicitud=tipo_solicitud,
+        contexto = await asyncio.to_thread(
+            self.buscar_contexto_para_pqr,
+            texto_pqr,
+            id_organizacion,
+            area,
+            tipo_solicitud,
+            external_reference,
+            tracking_number,
         )
 
         if not contexto.hay_contexto:
@@ -79,70 +130,79 @@ class RAGOrchestrationService:
 
         logger.info(f"Generando PQR org={id_organizacion}, tokens_in={tokens_entrada}")
 
-        try:
-            respuesta_llm = await self.llm.achat(mensajes)
-            respuesta_cruda = respuesta_llm.message.content or ""
-        except Exception as e:
-            logger.error(f"Error LLM: {e}")
-            raise
+        inicio_llm = time.perf_counter()
+        respuesta_llm = await asyncio.wait_for(
+            self.llm.achat(mensajes),
+            timeout=settings.llm_timeout_seconds,
+        )
+        respuesta_cruda = respuesta_llm.message.content or ""
+        latencia_llm_ms = round((time.perf_counter() - inicio_llm) * 1000)
 
         tokens_salida = self._estimar_tokens(respuesta_cruda)
 
-        borrador = respuesta_cruda
-        
-        llm_data = {}
-        decision = "procedente" # Fallback por defecto
-        match = re.search(r'\{.*\}', respuesta_cruda, re.DOTALL)
-        if match:
-            try:
-                llm_data = json.loads(match.group(0))
-                decision_raw = llm_data.get("decision", "procedente").lower()
-                if "no" in decision_raw:
-                    decision = "no_procedente"
-                elif "parcial" in decision_raw:
-                    decision = "parcial"
-                else:
-                    decision = "procedente"
-            except json.JSONDecodeError:
-                advertencias.append("El LLM no retornó un JSON válido.")
-        else:
-            advertencias.append("No se detectó un JSON en la respuesta del modelo.")
+        llm_data, decision = _parsear_respuesta_llm(respuesta_cruda)
+        borrador = ""
 
-        plantilla_texto = None
-        try:
-            from app.db.postgres import get_db
-            from app.models.plantilla_respuesta import PlantillaRespuesta
-            with get_db() as db:
-                plantilla = db.query(PlantillaRespuesta).filter(
-                    PlantillaRespuesta.id_organizacion == id_organizacion,
-                    PlantillaRespuesta.tipo_resolucion == decision,
-                    PlantillaRespuesta.activa == True
-                ).first()
-                
-                if plantilla:
-                    plantilla_texto = plantilla.contenido
-                else:
-                    advertencias.append(f"No hay plantilla activa para la decisión: {decision}.")
-        except Exception as e:
-            logger.error(f"Error al buscar plantilla para {decision}: {e}")
-            advertencias.append("No se pudo cargar la plantilla desde la base de datos.")
+        plantilla_texto = await asyncio.to_thread(
+            _obtener_plantilla_respuesta,
+            id_organizacion,
+            decision,
+        )
+        if not plantilla_texto:
+            advertencias.append(f"No hay plantilla activa para la decisión: {decision}.")
 
         if plantilla_texto:
             borrador = plantilla_texto
             
-            for key, valor in llm_data.items():
-                if key != "decision":
-                    # Busca [[resumen_reclamacion]], [[respuesta_formal]], etc.
-                    borrador = borrador.replace(f"[[{key}]]", str(valor))
+            # Recopilar todos los valores de reemplazo (LLM + variables del sistema / usuario / ticket)
+            valores_reemplazo = dict(llm_data)
+            if "decision" in valores_reemplazo:
+                valores_reemplazo["decision_formateada"] = decision.replace("_", " ").capitalize()
             
-            # Limpiar etiquetas del LLM que hayan quedado vacías en la plantilla
-            borrador = re.sub(r'\[\[(.*?)\]\]', "", borrador)
-
-            # Inyectar variables administrativas PII 
             if variables_sistema:
-                for k, v in variables_sistema.items():
-                    borrador = borrador.replace(f"{{{{{k}}}}}", str(v))
-                    borrador = borrador.replace(k, str(v))
+                valores_reemplazo.update(variables_sistema)
+                # Aliases comunes para facilitar la redacción de plantillas
+                if "numero_ticket" in variables_sistema:
+                    valores_reemplazo["ticket"] = variables_sistema["numero_ticket"]
+                    valores_reemplazo["radicado"] = variables_sistema["numero_ticket"]
+                if "nombre_solicitante" in variables_sistema:
+                    valores_reemplazo["nombre_usuario"] = variables_sistema["nombre_solicitante"]
+                    valores_reemplazo["cliente"] = variables_sistema["nombre_solicitante"]
+                    valores_reemplazo["usuario"] = variables_sistema["nombre_solicitante"]
+                if "correo_solicitante" in variables_sistema:
+                    valores_reemplazo["correo"] = variables_sistema["correo_solicitante"]
+                    valores_reemplazo["email"] = variables_sistema["correo_solicitante"]
+
+            # Garantizar que siempre exista fecha_respuesta formateada formalmente en español
+            from datetime import datetime as dt
+            ahora = dt.now()
+            meses_es = [
+                "enero", "febrero", "marzo", "abril", "mayo", "junio",
+                "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+            ]
+            fecha_actual_formal = f"{ahora.day} de {meses_es[ahora.month - 1]} de {ahora.year}"
+            fecha_actual_corta = ahora.strftime("%d/%m/%Y")
+
+            valores_reemplazo.setdefault("fecha_respuesta", fecha_actual_formal)
+            valores_reemplazo.setdefault("fecha_de_respuesta", fecha_actual_formal)
+            valores_reemplazo.setdefault("fecha_emision", fecha_actual_formal)
+            valores_reemplazo.setdefault("fecha", fecha_actual_formal)
+            valores_reemplazo.setdefault("fecha_radicacion", fecha_actual_formal)
+            valores_reemplazo.setdefault("fecha_respuesta_corta", fecha_actual_corta)
+
+            for k, val in valores_reemplazo.items():
+                if val is not None:
+                    str_val = str(val)
+                    # Reemplazar marcadores entre paréntesis: (campo), corchetes: [[campo]] o llaves: {{campo}}
+                    patron = re.compile(
+                        rf"(\({re.escape(k)}\)|\[\[{re.escape(k)}\]\]|\{{{{{re.escape(k)}\}}}})",
+                        re.IGNORECASE,
+                    )
+                    borrador = patron.sub(lambda _: str_val, borrador)
+
+            # Limpiar etiquetas que hayan quedado vacías en la plantilla
+            borrador = re.sub(r'\[\[(.*?)\]\]', "", borrador)
+            borrador = re.sub(r'\{\{(.*?)\}\}', "", borrador)
         else:
             borrador = f"Decisión sugerida: {decision.upper()}\n\n"
             for k, v in llm_data.items():
@@ -175,6 +235,9 @@ class RAGOrchestrationService:
             advertencias=advertencias,
             tokens_estimados=tokens_estimados,
             metadata_generacion={
+                "decision": decision,
+                "latencia_ms": latencia_llm_ms,
+                "modelo": modelo_usado,
                 "modelo_usado": modelo_usado,
                 "marco_normativo": self.id_marco_normativo,
                 "area_filtro": area,
@@ -188,6 +251,8 @@ class RAGOrchestrationService:
         id_organizacion: str,
         area: Optional[str] = None,
         tipo_solicitud: Optional[str] = None,
+        external_reference: Optional[str] = None,
+        tracking_number: Optional[str] = None,
     ) -> ContextoNormativo:
         
         logger.info(
@@ -199,6 +264,8 @@ class RAGOrchestrationService:
             id_marco_normativo=self.id_marco_normativo,
             area=area,
             tipo_solicitud=tipo_solicitud,
+            external_reference=external_reference,
+            tracking_number=tracking_number,
         )
 
     def _estimar_tokens(self, *textos: str) -> int:
