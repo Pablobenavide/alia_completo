@@ -4,8 +4,8 @@ import { cargarDocumentoInterno } from '../documentos.service';
 const CargaDocumentos = ({ idOrganizacion }) => {
   const [file, setFile] = useState(null);
   const [metadata, setMetadata] = useState({
-    department_code: 'SIC-PC', // Default example
-    ticket_type: 'peticion',
+    department_code: '',
+    ticket_type: '',
     descripcion: ''
   });
   const [loading, setLoading] = useState(false);
@@ -39,17 +39,22 @@ const CargaDocumentos = ({ idOrganizacion }) => {
       setMessage({ type: 'error', text: 'Por favor, selecciona un archivo válido.' });
       return;
     }
+    if (!idOrganizacion) {
+      setMessage({ type: 'error', text: 'La sesión no contiene una organización válida.' });
+      return;
+    }
+    if (!metadata.department_code || !metadata.ticket_type) {
+      setMessage({ type: 'error', text: 'Selecciona el área y el tipo de solicitud.' });
+      return;
+    }
 
     setLoading(true);
     setMessage(null);
 
     try {
-      // Here we assume idOrganizacion is passed as a prop from the logged-in Maestro user context
-      const orgId = idOrganizacion || 'org-temporal-id'; 
-      
       const payload = {
         ...metadata,
-        id_organizacion: orgId
+        id_organizacion: idOrganizacion
       };
 
       const result = await cargarDocumentoInterno(file, payload);
@@ -97,8 +102,10 @@ const CargaDocumentos = ({ idOrganizacion }) => {
             value={metadata.department_code} 
             onChange={handleMetadataChange}
             disabled={loading}
+            required
             style={{ width: '100%', padding: '8px' }}
           >
+            <option value="">Selecciona un área</option>
             <option value="SIC-PC">Protección del Consumidor (SIC-PC)</option>
             <option value="SIC-PDP">Datos Personales (SIC-PDP)</option>
             <option value="SIC-COM">Competencia (SIC-COM)</option>
@@ -114,8 +121,10 @@ const CargaDocumentos = ({ idOrganizacion }) => {
             value={metadata.ticket_type} 
             onChange={handleMetadataChange}
             disabled={loading}
+            required
             style={{ width: '100%', padding: '8px' }}
           >
+            <option value="">Selecciona un tipo</option>
             <option value="peticion">Petición</option>
             <option value="queja">Queja</option>
             <option value="reclamo">Reclamo</option>
@@ -133,7 +142,7 @@ const CargaDocumentos = ({ idOrganizacion }) => {
             disabled={loading}
             rows="3"
             style={{ width: '100%', padding: '8px' }}
-            placeholder="Ej: Manual de políticas de devoluciones versión 2026..."
+            placeholder="Descripción del documento..."
           />
         </div>
 

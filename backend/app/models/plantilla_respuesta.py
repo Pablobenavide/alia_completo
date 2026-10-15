@@ -7,8 +7,13 @@ from sqlalchemy import (
     Text,
     Boolean,
     Index,
+    ForeignKey,
 )
-from app.models.documento_base_conocimiento import Base
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
+from app.models.base import Base
+from app.models.organizacion import Organizacion  # Registra la tabla 'organizacion' en Base.metadata
+
 
 class PlantillaRespuesta(Base):
 
@@ -16,7 +21,10 @@ class PlantillaRespuesta(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     id_organizacion = Column(
-        String(100), nullable=False, index=True,
+        UUID(as_uuid=True),
+        ForeignKey("organizacion.id_organizacion", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
         comment="ID de la organización propietaria de la plantilla",
     )
     nombre = Column(
@@ -29,7 +37,7 @@ class PlantillaRespuesta(Base):
     )
     contenido = Column(
         Text, nullable=False,
-        comment="Contenido de la plantilla con marcadores (ej: {{numero_ticket}}, [[RESUMEN_RECLAMACION]])",
+        comment="Contenido de la plantilla con marcadores (ej: (numero_ticket), [[RESUMEN_RECLAMACION]])",
     )
     activa = Column(
         Boolean, nullable=False, default=True,
@@ -45,6 +53,9 @@ class PlantillaRespuesta(Base):
         nullable=True,
         onupdate=lambda: datetime.now(timezone.utc),
     )
+
+    # Relación directa con el modelo Organizacion
+    organizacion = relationship("Organizacion", foreign_keys=[id_organizacion], lazy="joined")
 
     __table_args__ = (
         Index("ix_plantilla_org_tipo", "id_organizacion", "tipo_resolucion"),

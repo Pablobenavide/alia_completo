@@ -24,6 +24,7 @@ from app.modules.seguridad.dependencies import (
     exigir_rol,
     obtener_usuario_actual,
 )
+from app.modules.seguridad.roles import Rol
 
 router = APIRouter(prefix="/conocimiento", tags=["Base de Conocimiento"])
 
@@ -62,8 +63,8 @@ EXTENSIONES_PERMITIDAS = {ext.lstrip(".") for ext in FORMATOS_SOPORTADOS}
 )
 async def cargar_documento_interno(
     file: UploadFile = File(...),
-    department_code: str = Form(...),
-    ticket_type: str = Form(...),
+    department_code: Optional[str] = Form("GENERAL"),
+    ticket_type: Optional[str] = Form("todas"),
     id_organizacion: str = Form(
         ..., description="Organización asociada al usuario autenticado"
     ),

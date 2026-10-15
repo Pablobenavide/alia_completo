@@ -9,11 +9,7 @@ from sqlalchemy import (
     Text,
     Index,
 )
-from sqlalchemy.orm import DeclarativeBase
-
-
-class Base(DeclarativeBase):
-    pass
+from app.models.base import Base
 
 
 class DocumentoBaseConocimiento(Base):

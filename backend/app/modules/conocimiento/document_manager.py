@@ -56,8 +56,8 @@ class DocumentManager:
         archivo_path: str, 
         nombre_archivo: str, 
         id_organizacion: str, 
-        department_code: str, 
-        ticket_type: str, 
+        department_code: str = "GENERAL", 
+        ticket_type: str = "todas", 
         descripcion: Optional[str] = None
     ) -> ResultadoCargaDocumento:
         path = Path(archivo_path)
@@ -74,8 +74,8 @@ class DocumentManager:
                 texto=texto,
                 nombre_archivo=nombre_archivo,
                 id_organizacion=id_organizacion,
-                department_code=department_code,
-                ticket_type=ticket_type,
+                department_code=department_code or "GENERAL",
+                ticket_type=ticket_type or "todas",
                 descripcion=descripcion,
                 formato=extension
             )
@@ -88,8 +88,8 @@ class DocumentManager:
         contenido_bytes: bytes, 
         nombre_archivo: str, 
         id_organizacion: str, 
-        department_code: str, 
-        ticket_type: str, 
+        department_code: str = "GENERAL", 
+        ticket_type: str = "todas", 
         descripcion: Optional[str] = None
     ) -> ResultadoCargaDocumento:
         path = Path(nombre_archivo)
@@ -103,8 +103,8 @@ class DocumentManager:
                 texto=texto,
                 nombre_archivo=nombre_archivo,
                 id_organizacion=id_organizacion,
-                department_code=department_code,
-                ticket_type=ticket_type,
+                department_code=department_code or "GENERAL",
+                ticket_type=ticket_type or "todas",
                 descripcion=descripcion,
                 formato=extension
             )
@@ -117,10 +117,10 @@ class DocumentManager:
         texto: str,
         nombre_archivo: str,
         id_organizacion: str,
-        department_code: str,
-        ticket_type: str,
-        descripcion: Optional[str],
-        formato: str
+        department_code: str = "GENERAL",
+        ticket_type: str = "todas",
+        descripcion: Optional[str] = None,
+        formato: str = ""
     ) -> ResultadoCargaDocumento:
         if not texto.strip():
             raise ValueError(f"El documento {nombre_archivo} no contiene texto extraíble.")

@@ -18,7 +18,7 @@ cargador.load_full_marco_pipeline() # Carga y genera embeddings
 
 print("\n=======================================================")
 pqr_text = "Compré un televisor hace 2 meses, se dañó la pantalla de la nada, y la tienda no me quiere valer la garantía ni devolverme el dinero. Exijo una solución."
-print(f"📩 PQR DEL CLIENTE: '{pqr_text}'")
+print(f"PQR DEL CLIENTE: '{pqr_text}'")
 print("=======================================================\n")
 
 print("3. El Bibliotecario Inteligente está filtrando y buscando...\n")
@@ -32,7 +32,7 @@ resultados = buscador.retrieve_from_marco(
     ticket_type="reclamo"
 )
 
-print(f"✅ ¡Éxito! El sistema extrajo {len(resultados)} fragmentos exactos de la ley para responder:\n")
+print(f"¡Éxito! El sistema extrajo {len(resultados)} fragmentos exactos de la ley para responder:\n")
 
 for i, res in enumerate(resultados, 1):
     print(f"🔹 FRAGMENTO {i} (Extraído de: {res['metadata']['document_source']})")
