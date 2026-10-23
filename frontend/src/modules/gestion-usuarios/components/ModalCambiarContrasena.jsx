@@ -55,8 +55,10 @@ export default function ModalCambiarContrasena({ usuario, onCerrar, onConfirmar 
             </div>
           </div>
           <button
+            type="button"
             onClick={handleCerrar}
             className="text-muted hover:text-foreground"
+            aria-label="Cerrar modal"
             disabled={guardando}
           >
             <FiX size={20} />
@@ -72,8 +74,9 @@ export default function ModalCambiarContrasena({ usuario, onCerrar, onConfirmar 
           )}
 
           <div className="mb-4">
-            <label className="block text-sm font-bold text-foreground mb-1">Nueva contraseña</label>
+            <label htmlFor="cambiar-nueva-contrasena" className="block text-sm font-bold text-foreground mb-1">Nueva contraseña</label>
             <input
+              id="cambiar-nueva-contrasena"
               type="password"
               placeholder="••••••••"
               value={nuevaContrasena}
@@ -85,8 +88,9 @@ export default function ModalCambiarContrasena({ usuario, onCerrar, onConfirmar 
           </div>
 
           <div className="mb-6">
-            <label className="block text-sm font-bold text-foreground mb-1">Confirmar contraseña</label>
+            <label htmlFor="cambiar-confirmar-contrasena" className="block text-sm font-bold text-foreground mb-1">Confirmar contraseña</label>
             <input
+              id="cambiar-confirmar-contrasena"
               type="password"
               placeholder="••••••••"
               value={confirmarContrasena}

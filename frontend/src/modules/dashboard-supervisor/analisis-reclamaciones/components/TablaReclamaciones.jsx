@@ -22,8 +22,8 @@ export default function TablaReclamaciones({ onVerHistorial }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {reclamaciones.map((row, i) => (
-              <tr key={i} className="hover:bg-neutral-soft/50 transition-colors">
+            {reclamaciones.map((row) => (
+              <tr key={row.pqr || row.uid} className="hover:bg-neutral-soft/50 transition-colors">
                 <td className="px-6 py-4">
                   <div className="font-bold text-foreground text-xs">{row.user}</div>
                   <div className="text-[10px] text-muted mt-0.5">{row.uid}</div>

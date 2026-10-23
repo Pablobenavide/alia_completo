@@ -69,8 +69,9 @@ export default function ModalResetContrasena({ usuario, onCerrar, onConfirmar })
         )}
 
         <div className="mb-4">
-          <label className="block text-sm font-bold text-foreground mb-1">Nueva contraseña</label>
+          <label htmlFor="reset-nueva-contrasena" className="block text-sm font-bold text-foreground mb-1">Nueva contraseña</label>
           <input
+            id="reset-nueva-contrasena"
             type="password"
             placeholder="••••••••"
             value={nuevaContrasena}
@@ -82,8 +83,9 @@ export default function ModalResetContrasena({ usuario, onCerrar, onConfirmar })
         </div>
 
         <div className="mb-6">
-          <label className="block text-sm font-bold text-foreground mb-1">Confirmar contraseña</label>
+          <label htmlFor="reset-confirmar-contrasena" className="block text-sm font-bold text-foreground mb-1">Confirmar contraseña</label>
           <input
+            id="reset-confirmar-contrasena"
             type="password"
             placeholder="••••••••"
             value={confirmarContrasena}

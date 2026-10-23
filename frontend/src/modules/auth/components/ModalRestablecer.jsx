@@ -74,7 +74,12 @@ export default function ModalRestablecer({ abierto, onCerrar, onExito }) {
               <p className="text-xs text-muted font-medium">Perfil Maestro</p>
             </div>
           </div>
-          <button onClick={cerrar} className="text-muted hover:text-foreground transition-colors">
+          <button
+            type="button"
+            onClick={cerrar}
+            aria-label="Cerrar modal de restablecimiento"
+            className="text-muted hover:text-foreground transition-colors"
+          >
             <FiX size={20} />
           </button>
         </div>

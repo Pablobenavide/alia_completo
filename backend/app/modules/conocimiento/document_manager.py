@@ -2,6 +2,7 @@
 import io
 import logging
 import hashlib
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, BinaryIO, List, Dict, Any, Set
 from dataclasses import dataclass
@@ -29,6 +30,7 @@ class ResultadoCargaDocumento:
     chunks_almacenados: int
     total_en_coleccion: int
     hash_contenido: str
+    fecha_carga: str = ""
     mensaje: str = ""
 
 
@@ -128,6 +130,7 @@ class DocumentManager:
         hash_contenido = self._generar_hash(texto)
         
         # 1. Crear documento de LlamaIndex con metadatos
+        fecha_carga = datetime.now(timezone.utc).isoformat()
         metadata = {
             "nombre_archivo": nombre_archivo,
             "id_organizacion": id_organizacion,
@@ -136,7 +139,8 @@ class DocumentManager:
             "descripcion": descripcion or "",
             "formato": formato,
             "hash_contenido": hash_contenido,
-            "tipo_documento": "interno"
+            "tipo_documento": "interno",
+            "fecha_carga": fecha_carga,
         }
         
         doc = Document(text=texto, metadata=metadata)
@@ -167,6 +171,7 @@ class DocumentManager:
             chunks_almacenados=chunks_generados,  # Asumimos éxito completo
             total_en_coleccion=total_en_coleccion,
             hash_contenido=hash_contenido,
+            fecha_carga=fecha_carga,
             mensaje="Documento procesado y almacenado correctamente."
         )
 
@@ -283,6 +288,7 @@ class DocumentManager:
                     "descripcion": m.get("descripcion"),
                     "formato": m.get("formato"),
                     "hash_contenido": m.get("hash_contenido"),
+                    "fecha_carga": m.get("fecha_carga") or m.get("fecha_cargue"),
                     "chunks": 1
                 }
             elif nombre and nombre in documentos:

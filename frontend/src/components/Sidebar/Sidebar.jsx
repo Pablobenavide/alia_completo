@@ -47,11 +47,14 @@ export default function Sidebar({ isOpen, user, onLogout }) {
       {/* Top section: Logo and Org Card */}
       <div className="pt-6 px-5 pb-4 flex-shrink-0">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-9 h-9 bg-primary rounded-xl flex items-center justify-center text-white shadow-sm">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-          </div>
+          <img
+            src="/ALIA_LOGOS/ALIA_V4.svg"
+            alt=""
+            aria-hidden="true"
+            className="h-8 w-8 object-contain"
+          />
           <div>
-            <h1 className="font-bold text-foreground leading-tight text-lg">PQR Assist</h1>
+            <h1 className="font-bold text-foreground leading-tight text-lg">ALIA</h1>
             <p className="text-[9px] text-muted font-bold tracking-widest uppercase">Gestión de solicitudes</p>
           </div>
         </div>

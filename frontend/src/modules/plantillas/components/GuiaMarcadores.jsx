@@ -2,24 +2,23 @@ import { useState } from 'react'
 import { FiInfo, FiChevronDown, FiChevronUp, FiCopy, FiCheck } from 'react-icons/fi'
 
 export default function GuiaMarcadores({ onInsertarMarcador }) {
-  const [desplegado, setDesplegado] = useState(true)
+  const [desplegado, setDesplegado] = useState(false)
   const [copiado, setCopiado] = useState(null)
 
   const marcadoresUsuarioTicket = [
-    { tag: '(fecha_respuesta)', desc: 'Fecha formal en que se emite la respuesta (ej: 14 de octubre de 2026)' },
-    { tag: '(fecha_radicacion)', desc: 'Fecha en que el ciudadano radicó la PQR en el sistema' },
-    { tag: '(numero_ticket)', desc: 'Número de radicado asignado a la PQR' },
-    { tag: '(nombre_solicitante)', desc: 'Nombre completo del ciudadano/usuario' },
-    { tag: '(correo_solicitante)', desc: 'Correo electrónico del solicitante' },
+    { tag: '(nombre_solicitante)', desc: 'Nombre completo del ciudadano que radica' },
+    { tag: '(numero_ticket)', desc: 'Identificador único del radicado (Ej: PQR-2026-001)' },
+    { tag: '(fecha_radicacion)', desc: 'Fecha y hora en que ingresó la solicitud' },
+    { tag: '(fecha_respuesta)', desc: 'Fecha actual en que se emite la respuesta formal' },
+    { tag: '(tipo_tramite)', desc: 'Petición, Queja, Reclamo, Recurso, etc.' },
+    { tag: '(area_responsable)', desc: 'Dependencia encargada de gestionar el caso' },
   ]
 
   const marcadoresIa = [
-    { tag: '(decision)', desc: 'Resolución tomada: procedente, no_procedente o parcial' },
-    { tag: '(resumen_reclamacion)', desc: 'Resumen de los hechos y pretensiones analizados por el LLM' },
-    { tag: '(respuesta_formal)', desc: 'Argumentación jurídica e interna generada por el LLM' },
-    { tag: '(accion_solucion)', desc: 'Plan de acción, reverso o instrucciones acordadas' },
-    { tag: '(aspectos_procedentes)', desc: 'Aspectos aceptados (en caso de decisión parcial)' },
-    { tag: '(aspectos_improcedentes)', desc: 'Aspectos denegados (en caso de decisión parcial)' },
+    { tag: '(resumen_reclamacion)', desc: 'Síntesis de los hechos y pretensiones redactada por la IA' },
+    { tag: '(respuesta_formal)', desc: 'Cuerpo argumentativo de fondo estructurado por el LLM' },
+    { tag: '(accion_solucion)', desc: 'Medidas concretas de resolución o pasos a seguir' },
+    { tag: '(fundamento_normativo)', desc: 'Leyes, decretos o circulares que sustentan la decisión' },
   ]
 
   const handleInsertarOCopiar = (tag) => {
@@ -33,10 +32,12 @@ export default function GuiaMarcadores({ onInsertarMarcador }) {
   }
 
   return (
-    <div className="bg-primary-soft/30 border border-primary/20 rounded-xl p-4 mb-6 transition-all">
-      <div
-        className="flex items-center justify-between cursor-pointer select-none"
+    <div className="bg-primary-soft/30 border border-primary/20 rounded-xl p-4 mb-6 transition-colors">
+      <button
+        type="button"
+        className="w-full text-left flex items-center justify-between cursor-pointer select-none bg-transparent border-none p-0"
         onClick={() => setDesplegado(!desplegado)}
+        aria-expanded={desplegado}
       >
         <div className="flex items-center gap-2">
           <FiInfo className="text-primary shrink-0" size={18} />
@@ -49,28 +50,27 @@ export default function GuiaMarcadores({ onInsertarMarcador }) {
             </p>
           </div>
         </div>
-        <button
-          type="button"
+        <span
           className="text-muted hover:text-foreground p-1 transition-colors"
-          aria-label={desplegado ? 'Ocultar guía' : 'Mostrar guía'}
+          aria-hidden="true"
         >
           {desplegado ? <FiChevronUp size={18} /> : <FiChevronDown size={18} />}
-        </button>
-      </div>
+        </span>
+      </button>
 
       {desplegado && (
         <div className="mt-4 pt-3 border-t border-primary/10 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div>
             <h4 className="font-bold text-foreground mb-2 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-blue-500"></span>
               Datos del Usuario y Ticket (Inyectados directamente)
             </h4>
             <div className="space-y-1.5">
               {marcadoresUsuarioTicket.map((item) => (
-                <div
+                <button
                   key={item.tag}
+                  type="button"
                   onClick={() => handleInsertarOCopiar(item.tag)}
-                  className="p-2 bg-surface hover:bg-neutral-soft rounded-lg border border-border flex items-center justify-between cursor-pointer group transition-colors"
+                  className="w-full text-left p-2 bg-surface hover:bg-neutral-soft rounded-lg border border-border flex items-center justify-between cursor-pointer group transition-colors"
                   title="Haga clic para insertar en el editor"
                 >
                   <div>
@@ -83,22 +83,22 @@ export default function GuiaMarcadores({ onInsertarMarcador }) {
                     {copiado === item.tag ? <FiCheck className="text-success" /> : <FiCopy size={12} />}
                     {onInsertarMarcador ? 'Insertar' : 'Copiar'}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
 
           <div>
             <h4 className="font-bold text-foreground mb-2 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-purple-500"></span>
               Bloques generados por la IA (LLM tras analizar el caso)
             </h4>
             <div className="space-y-1.5">
               {marcadoresIa.map((item) => (
-                <div
+                <button
                   key={item.tag}
+                  type="button"
                   onClick={() => handleInsertarOCopiar(item.tag)}
-                  className="p-2 bg-surface hover:bg-neutral-soft rounded-lg border border-border flex items-center justify-between cursor-pointer group transition-colors"
+                  className="w-full text-left p-2 bg-surface hover:bg-neutral-soft rounded-lg border border-border flex items-center justify-between cursor-pointer group transition-colors"
                   title="Haga clic para insertar en el editor"
                 >
                   <div>
@@ -111,7 +111,7 @@ export default function GuiaMarcadores({ onInsertarMarcador }) {
                     {copiado === item.tag ? <FiCheck className="text-success" /> : <FiCopy size={12} />}
                     {onInsertarMarcador ? 'Insertar' : 'Copiar'}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </div>

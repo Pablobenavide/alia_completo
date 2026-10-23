@@ -60,7 +60,12 @@ export default function Modal({
               </div>
             </div>
             {showCloseIcon && (
-              <button onClick={onClose} className="text-muted hover:text-foreground transition-colors ml-4 shrink-0">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar modal"
+                className="text-muted hover:text-foreground transition-colors ml-4 shrink-0"
+              >
                 <FiX size={20} />
               </button>
             )}

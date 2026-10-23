@@ -8,6 +8,8 @@ from app.api.v1.endpoints import base_conocimiento
 from app.api.v1.endpoints import plantillas
 from app.api.v1.endpoints import usuarios
 from app.api.v1.endpoints import recepcion
+from app.api.v1.endpoints import configuracion_sla
+from app.api.v1.endpoints import dashboard
 from app.core.events.setup import registrar_manejadores_eventos
 from app.core.events.outbox import run_outbox_workers
 
@@ -50,7 +52,10 @@ app.include_router(base_conocimiento.router, prefix="/api/v1")
 app.include_router(plantillas.router, prefix="/api/v1")
 app.include_router(usuarios.router, prefix="/api/v1")
 app.include_router(recepcion.router, prefix="/api/v1")
+app.include_router(configuracion_sla.router, prefix="/api/v1")
+app.include_router(dashboard.router, prefix="/api/v1")
+
 
 @app.get("/")
 def read_root():
-    return{"status": "ok", "server": "asiste de pqr backend"}
+    return {"status": "ok", "server": "asiste de pqr backend"}

@@ -37,8 +37,8 @@ export default function ModalAlertas({ tipo, cerrando, onCerrar, warningTickets,
               </tr>
             </thead>
             <tbody>
-              {tickets.map((ticket, idx) => (
-                <tr key={idx} className="border-b border-border hover:bg-neutral-soft/50 transition-colors">
+              {tickets.map((ticket) => (
+                <tr key={ticket.id} className="border-b border-border hover:bg-neutral-soft/50 transition-colors">
                   <td className="py-3 px-4 text-sm font-bold text-primary">{ticket.id}</td>
                   <td className="py-3 px-4">
                     <span className="text-xs font-bold bg-neutral-soft px-2 py-1 rounded text-muted">{ticket.tipo}</span>
@@ -51,7 +51,10 @@ export default function ModalAlertas({ tipo, cerrando, onCerrar, warningTickets,
                     </div>
                   </td>
                   <td className="py-3 px-4 text-right">
-                    <select className="border border-border text-sm rounded outline-none px-2 py-1.5 bg-surface text-foreground focus:border-primary w-40">
+                    <select
+                      aria-label={`Asignar analista al ticket ${ticket.id}`}
+                      className="border border-border text-sm rounded outline-none px-2 py-1.5 bg-surface text-foreground focus:border-primary w-40"
+                    >
                       <option value="">Seleccionar...</option>
                       {analistas.map(a => <option key={a} value={a}>{a}</option>)}
                     </select>

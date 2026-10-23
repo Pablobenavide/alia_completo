@@ -1,4 +1,5 @@
 import { inconformidades, mayorInconformidad } from '../data/analisisMock'
+import BarraMetricaHorizontal from './BarraMetricaHorizontal'
 
 export default function GraficaInconformidades() {
   return (
@@ -14,15 +15,12 @@ export default function GraficaInconformidades() {
 
       <div className="space-y-5">
         {inconformidades.map(item => (
-          <div key={item.label}>
-            <div className="flex justify-between items-end mb-1.5">
-              <span className="text-xs font-medium text-muted">{item.label}</span>
-              <span className="text-xs font-bold text-foreground">{item.val}</span>
-            </div>
-            <div className="h-8 bg-neutral-soft rounded-full overflow-hidden w-full relative">
-              <div className="absolute top-0 left-0 h-full bg-primary rounded-full transition-all duration-1000" style={{ width: `${(item.val / item.max) * 100}%` }}></div>
-            </div>
-          </div>
+          <BarraMetricaHorizontal
+            key={item.label}
+            label={item.label}
+            val={item.val}
+            max={item.max}
+          />
         ))}
         <p className="text-[10px] text-muted mt-4 font-medium">reclamaciones · Sin datos disponibles</p>
       </div>

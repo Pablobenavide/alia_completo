@@ -129,14 +129,15 @@ export function useGestionUsuarios() {
       return
     }
     try {
+      const seleccionadosSet = new Set(analistasSeleccionados)
       await Promise.all(
         analistas
           .filter((analista) =>
-            analistasSeleccionados.includes(analista.id) || analista.supervisorId === asignarSupervisor,
+            seleccionadosSet.has(analista.id) || analista.supervisorId === asignarSupervisor,
           )
           .map((analista) => asignarSupervisorApi(
             analista.id,
-            analistasSeleccionados.includes(analista.id) ? asignarSupervisor : null,
+            seleccionadosSet.has(analista.id) ? asignarSupervisor : null,
           )),
       )
       await recargarUsuarios()

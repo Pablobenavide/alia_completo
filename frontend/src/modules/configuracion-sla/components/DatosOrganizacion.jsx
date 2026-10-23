@@ -8,22 +8,22 @@ export default function DatosOrganizacion({ razonSocial, nit, idOrganizacion, fo
       <h2 className="text-sm font-bold text-foreground mb-6">Datos de la organización</h2>
 
       <div className="mb-4">
-        <label className="block text-xs font-bold text-foreground mb-1">Razón social</label>
-        <input type="text" value={razonSocial || ''} readOnly className="w-full border border-border rounded p-2 text-sm bg-neutral-soft outline-none text-foreground" />
+        <label htmlFor="org-razon-social" className="block text-xs font-bold text-foreground mb-1">Razón social</label>
+        <input id="org-razon-social" aria-label="Razón social" type="text" value={razonSocial || ''} readOnly className="w-full border border-border rounded p-2 text-sm bg-neutral-soft outline-none text-foreground" />
       </div>
 
       <div className="mb-6">
-        <label className="block text-xs font-bold text-foreground mb-1">NIT</label>
-        <input type="text" value={nit || ''} readOnly className="w-full border border-border rounded p-2 text-sm bg-neutral-soft outline-none text-foreground" />
+        <label htmlFor="org-nit" className="block text-xs font-bold text-foreground mb-1">NIT</label>
+        <input id="org-nit" aria-label="NIT" type="text" value={nit || ''} readOnly className="w-full border border-border rounded p-2 text-sm bg-neutral-soft outline-none text-foreground" />
       </div>
 
       <div className="mb-4">
         <div className="flex justify-between items-end mb-1">
-          <label className="block text-xs font-bold text-foreground">Enlace del formulario PQR público</label>
+          <label htmlFor="org-enlace-publico" className="block text-xs font-bold text-foreground">Enlace del formulario PQR público</label>
         </div>
         <div className="flex gap-2">
-          <input type="text" value={enlace} readOnly className="flex-1 border border-primary-soft bg-primary-soft/30 rounded p-2 text-sm text-primary outline-none" />
-          <button onClick={() => onCopiarEnlace(enlace)} className="border border-border text-foreground font-bold text-sm px-4 rounded hover:bg-neutral-soft transition-colors">Copiar</button>
+          <input id="org-enlace-publico" aria-label="Enlace del formulario PQR público" type="text" value={enlace} readOnly className="flex-1 border border-primary-soft bg-primary-soft/30 rounded p-2 text-sm text-primary outline-none" />
+          <button type="button" onClick={() => onCopiarEnlace(enlace)} className="border border-border text-foreground font-bold text-sm px-4 rounded hover:bg-neutral-soft transition-colors">Copiar</button>
         </div>
       </div>
 

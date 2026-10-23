@@ -8,6 +8,7 @@ export default function EncabezadoEquipo({ periodo, onCambiarPeriodo }) {
       <div className="flex items-center gap-2">
         <span className="text-xs font-bold text-muted">Período de resolución</span>
         <select
+          aria-label="Período de resolución"
           value={periodo}
           onChange={(e) => onCambiarPeriodo(e.target.value)}
           className="border border-primary text-primary font-bold text-xs rounded outline-none p-1.5 bg-surface cursor-pointer focus:ring-1 focus:ring-primary focus:border-primary w-36"

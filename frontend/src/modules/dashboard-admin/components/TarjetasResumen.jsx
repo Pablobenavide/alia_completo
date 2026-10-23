@@ -8,9 +8,10 @@ export default function TarjetasResumen({ onSeleccionar }) {
       {tarjetasResumen.map(card => {
         const Icono = card.icon
         return (
-          <div
+          <button
+            type="button"
             key={card.id}
-            className="bg-surface rounded-xl p-4 border border-border shadow-md hover:shadow-lg hover:border-primary-soft transition-all cursor-pointer transform hover:-translate-y-1"
+            className="w-full text-left bg-surface rounded-xl p-4 border border-border shadow-md hover:shadow-lg hover:border-primary-soft transition-transform cursor-pointer transform hover:-translate-y-1"
             onClick={() => onSeleccionar(card.id)}
           >
             <div className="flex justify-between items-start mb-2">
@@ -24,7 +25,7 @@ export default function TarjetasResumen({ onSeleccionar }) {
               <p className="text-xs font-semibold text-muted">{card.sub}</p>
               <span className="text-xs text-primary font-bold flex items-center gap-1">Ver gráficas <FiArrowUpRight size={12} /></span>
             </div>
-          </div>
+          </button>
         )
       })}
     </div>

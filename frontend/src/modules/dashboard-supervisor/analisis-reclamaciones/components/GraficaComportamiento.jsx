@@ -27,9 +27,9 @@ export default function GraficaComportamiento() {
                 <span className={`w-2.5 h-2.5 rounded-full ${caso.dot}`}></span>
                 <span className="text-xs font-medium text-muted">{caso.label}</span>
               </div>
-              <div className="pl-4.5">
-                <span className="text-sm font-bold text-foreground">{caso.valor}</span> <span className="text-[11px] text-muted">· {caso.pct}</span>
-              </div>
+              <p className="pl-4.5 text-sm font-bold text-foreground">
+                {caso.valor} <span className="text-[11px] text-muted font-normal">· {caso.pct}</span>
+              </p>
             </div>
           ))}
         </div>

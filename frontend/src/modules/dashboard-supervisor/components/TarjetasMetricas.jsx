@@ -8,10 +8,11 @@ export default function TarjetasMetricas({ onAbrir }) {
       {tarjetasMetricas.map(card => {
         const Icono = card.icon
         return (
-          <div
+          <button
+            type="button"
             key={card.id}
             onClick={() => onAbrir(card.id)}
-            className="bg-surface border border-border rounded-xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col"
+            className="text-left w-full bg-surface border border-border rounded-xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-[box-shadow,transform] duration-300 cursor-pointer flex flex-col"
           >
             <div className="flex justify-between items-start mb-4">
               <h3 className="text-xs font-bold text-muted">{card.titulo}</h3>
@@ -25,7 +26,7 @@ export default function TarjetasMetricas({ onAbrir }) {
               <span className="text-xs font-bold text-primary">Ver gráficas</span>
               <FiArrowUpRight className="text-primary" size={14} />
             </div>
-          </div>
+          </button>
         )
       })}
     </div>

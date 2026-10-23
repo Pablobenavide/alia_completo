@@ -117,6 +117,7 @@ async def cargar_documento_interno(
                 "chunks_almacenados": resultado.chunks_almacenados,
                 "total_en_coleccion": resultado.total_en_coleccion,
                 "hash_contenido": resultado.hash_contenido,
+                "fecha_carga": resultado.fecha_carga,
             },
         }
 
@@ -154,7 +155,7 @@ async def listar_documentos_organizacion(
 
 
 @router.delete(
-    "/organizacion/{id_organizacion}/documento/{nombre_archivo}",
+    "/organizacion/{id_organizacion}/documento/{nombre_archivo:path}",
 )
 async def eliminar_documento_organizacion(
     id_organizacion: str,
@@ -164,9 +165,11 @@ async def eliminar_documento_organizacion(
     exigir_rol(usuario, "MAESTRO")
     exigir_misma_organizacion(id_organizacion, usuario)
     try:
+        from urllib.parse import unquote
+        nombre_limpio = unquote(nombre_archivo)
         manager = DocumentManager()
         resultado = manager.eliminar_documento(
-            str(usuario["id_organizacion"]), nombre_archivo
+            str(usuario["id_organizacion"]), nombre_limpio
         )
 
         if resultado["status"] == "error":

@@ -139,3 +139,44 @@ body {
 .animate-zoom-out {
   animation: zoom-out 0.25s ease-in forwards;
 }
+
+/* Efecto de luz brillante degradada en movimiento para el botón de login */
+@keyframes alia-light-sweep {
+  0% {
+    transform: translateX(-80%) skewX(-20deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  65% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(160%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.alia-btn-light-sweep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 60%;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 215, 255, 0.10) 25%,
+    rgba(0, 235, 255, 0.6) 80%,
+    rgba(230, 252, 255, 0.97) 30%,
+    rgba(0, 235, 255, 0.6) 80%,
+    rgba(0, 160, 255, 0.14) 90%,
+    transparent 100%
+  );
+  filter: drop-shadow(0 0 10px rgba(0, 235, 255, 0.75));
+  animation: alia-light-sweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+

@@ -25,3 +25,4 @@ def validar_fecha_vencimiento(fecha: Optional[date]) -> Optional[date]:
             detail="La fecha límite de respuesta no puede ser anterior a la fecha actual.",
         )
     return fecha
+

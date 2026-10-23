@@ -14,6 +14,7 @@ export default function FiltrosSeguridad({
         <input
           type="text"
           placeholder="Buscar por usuario, acción o detalle..."
+          aria-label="Buscar por usuario, acción o detalle"
           value={busqueda}
           onChange={(e) => onCambiarBusqueda(e.target.value)}
           className="w-full border border-border rounded-full pl-9 pr-3 py-2 text-sm outline-none focus:border-primary"
@@ -22,6 +23,7 @@ export default function FiltrosSeguridad({
       <select
         value={filtroTipo}
         onChange={(e) => onCambiarFiltroTipo(e.target.value)}
+        aria-label="Filtrar por tipo de evento"
         className="border border-border rounded-lg p-2 text-sm outline-none bg-surface text-foreground font-medium focus:border-primary"
       >
         <option value="todos">Todos los eventos</option>

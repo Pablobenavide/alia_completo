@@ -85,8 +85,9 @@ const CargaDocumentos = ({ idOrganizacion }) => {
 
       <form onSubmit={handleUpload}>
         <div style={{ marginBottom: '15px' }}>
-          <label style={{ display: 'block', marginBottom: '5px' }}>Archivo (txt, pdf, docx, pptx):</label>
+          <label htmlFor="carga-archivo-input" style={{ display: 'block', marginBottom: '5px' }}>Archivo (txt, pdf, docx, pptx):</label>
           <input 
+            id="carga-archivo-input"
             type="file" 
             accept=".txt,.pdf,.docx,.pptx" 
             onChange={handleFileChange} 
@@ -96,8 +97,9 @@ const CargaDocumentos = ({ idOrganizacion }) => {
         </div>
 
         <div style={{ marginBottom: '15px' }}>
-          <label style={{ display: 'block', marginBottom: '5px' }}>Área / Departamento:</label>
+          <label htmlFor="carga-departamento-select" style={{ display: 'block', marginBottom: '5px' }}>Área / Departamento:</label>
           <select 
+            id="carga-departamento-select"
             name="department_code" 
             value={metadata.department_code} 
             onChange={handleMetadataChange}
@@ -115,8 +117,9 @@ const CargaDocumentos = ({ idOrganizacion }) => {
         </div>
 
         <div style={{ marginBottom: '15px' }}>
-          <label style={{ display: 'block', marginBottom: '5px' }}>Tipo de Solicitud Aplicable:</label>
+          <label htmlFor="carga-ticket-type-select" style={{ display: 'block', marginBottom: '5px' }}>Tipo de Solicitud Aplicable:</label>
           <select 
+            id="carga-ticket-type-select"
             name="ticket_type" 
             value={metadata.ticket_type} 
             onChange={handleMetadataChange}
@@ -134,8 +137,9 @@ const CargaDocumentos = ({ idOrganizacion }) => {
         </div>
 
         <div style={{ marginBottom: '20px' }}>
-          <label style={{ display: 'block', marginBottom: '5px' }}>Descripción (opcional):</label>
+          <label htmlFor="carga-descripcion-textarea" style={{ display: 'block', marginBottom: '5px' }}>Descripción (opcional):</label>
           <textarea 
+            id="carga-descripcion-textarea"
             name="descripcion" 
             value={metadata.descripcion} 
             onChange={handleMetadataChange}

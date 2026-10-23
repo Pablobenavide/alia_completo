@@ -30,10 +30,13 @@ export default function FormularioPublico({ formConfig, requestType, onCambiarRe
 
             {/* Selector de tipo (fijo) */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5">
+              <label htmlFor="public-tipo-solicitud" className="block text-sm font-bold text-gray-700 mb-1.5">
                 Tipo de solicitud <span className="text-red-500">*</span>
               </label>
               <select
+                id="public-tipo-solicitud"
+                name="tipo-solicitud"
+                aria-label="Tipo de solicitud"
                 required
                 value={requestType}
                 onChange={(e) => onCambiarRequestType(e.target.value)}
@@ -46,11 +49,15 @@ export default function FormularioPublico({ formConfig, requestType, onCambiarRe
               </select>
             </div>
 
-            {formConfig.fields.map((field, idx) => {
+            {formConfig.fields.map((field) => {
+              const safeKey = field.id || (field.name ? `field-${field.name}` : `field-${field.type}-${(field.label || 'item').toLowerCase().replace(/\s+/g, '-')}`)
+              const fieldKey = `pub-${safeKey}`
+              const inputId = `pub-input-${safeKey}`
+
               if (field.type === 'file') {
                 return (
-                  <div key={idx} className="pt-2">
-                    <label className="block text-sm font-bold text-gray-700 mb-2">
+                  <div key={fieldKey} className="pt-2">
+                    <label htmlFor={`${inputId}-file`} className="block text-sm font-bold text-gray-700 mb-2">
                       {field.label || 'Documentos adjuntos'}
                     </label>
                     <div className="border border-dashed border-blue-200 bg-blue-50/30 rounded-xl p-5 hover:bg-blue-50/50 transition-colors">
@@ -58,9 +65,9 @@ export default function FormularioPublico({ formConfig, requestType, onCambiarRe
                         <FiPaperclip /> Adjunte documentos de soporte
                       </div>
                       <div className="flex items-center gap-3 mb-3">
-                        <label className="bg-white border border-gray-200 text-gray-700 text-xs font-bold py-1.5 px-3 rounded cursor-pointer hover:bg-gray-50">
+                        <label htmlFor={`${inputId}-file`} className="bg-white border border-gray-200 text-gray-700 text-xs font-bold py-1.5 px-3 rounded cursor-pointer hover:bg-gray-50">
                           Elegir archivos
-                          <input type="file" className="hidden" accept=".pdf,.docx,.txt" multiple />
+                          <input id={`${inputId}-file`} type="file" className="hidden" accept=".pdf,.docx,.txt" multiple />
                         </label>
                         <span className="text-xs text-gray-500 font-medium">Ningún archivo seleccionado</span>
                       </div>
@@ -71,15 +78,15 @@ export default function FormularioPublico({ formConfig, requestType, onCambiarRe
               }
 
               return (
-                <div key={idx}>
-                  <label className="block text-sm font-bold text-gray-700 mb-1.5">
+                <div key={fieldKey}>
+                  <label htmlFor={inputId} className="block text-sm font-bold text-gray-700 mb-1.5">
                     {field.label || (field.type === 'number' ? 'Número' : 'Texto')} <span className="text-red-500">*</span>
                   </label>
                   {field.type === 'text' && (
-                    <input required type="text" className="w-full border border-gray-200 rounded-lg p-2.5 text-sm outline-none focus:border-blue-500" placeholder="Escriba su respuesta" />
+                    <input id={inputId} required type="text" className="w-full border border-gray-200 rounded-lg p-2.5 text-sm outline-none focus:border-blue-500" placeholder="Escriba su respuesta" />
                   )}
                   {field.type === 'number' && (
-                    <input required type="number" className="w-full border border-gray-200 rounded-lg p-2.5 text-sm outline-none focus:border-blue-500" placeholder="Ingrese un número" />
+                    <input id={inputId} required type="number" className="w-full border border-gray-200 rounded-lg p-2.5 text-sm outline-none focus:border-blue-500" placeholder="Ingrese un número" />
                   )}
                 </div>
               )
@@ -101,7 +108,7 @@ export default function FormularioPublico({ formConfig, requestType, onCambiarRe
         </form>
       </div>
 
-      <p className="text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-10">PQR Assist · Atención con criterio, gestión con confianza.</p>
+      <p className="text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-10">ALIA · Atención con criterio, gestión con confianza.</p>
     </div>
   )
 }

@@ -1,8 +1,14 @@
 import { FiStar, FiCheck } from 'react-icons/fi'
 
-import { BORRADOR_IA } from '../data/bandejaMock'
-
-export default function PanelBorradorIa({ respuesta, onCambiarRespuesta, hayCambios, editado, onGuardar, onEnviar, cargando }) {
+export default function PanelBorradorIa({
+  respuesta,
+  onCambiarRespuesta,
+  hayCambios,
+  editado,
+  onGuardar,
+  onEnviar,
+  cargando,
+}) {
   return (
     <div className="bg-surface border border-border rounded-xl shadow-sm flex flex-col">
       <div className="p-6 border-b border-border">
@@ -13,7 +19,7 @@ export default function PanelBorradorIa({ respuesta, onCambiarRespuesta, hayCamb
             </div>
             <div>
               <h3 className="font-bold text-foreground">Borrador generado por IA</h3>
-              <p className="text-[11px] text-muted font-medium mt-1">{BORRADOR_IA.generado}</p>
+              <p className="text-[11px] text-muted font-medium mt-1">Generado con base de conocimiento</p>
             </div>
           </div>
           <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${hayCambios ? 'bg-warning-soft text-[#b45309]' : 'bg-success-soft text-success'}`}>
@@ -24,17 +30,18 @@ export default function PanelBorradorIa({ respuesta, onCambiarRespuesta, hayCamb
 
       <div className="p-6 flex-1 flex flex-col">
         <div className="flex gap-4 items-center border-b border-border pb-3 mb-4">
-          <button className="text-xs font-bold text-muted hover:text-foreground">B</button>
-          <button className="text-xs font-bold text-muted hover:text-foreground italic">I</button>
-          <button className="text-xs font-bold text-muted hover:text-foreground underline">U</button>
+          <button type="button" className="text-xs font-bold text-muted hover:text-foreground">B</button>
+          <button type="button" className="text-xs font-bold text-muted hover:text-foreground italic">I</button>
+          <button type="button" className="text-xs font-bold text-muted hover:text-foreground underline">U</button>
           <div className="w-px h-4 bg-border"></div>
-          <button className="text-xs font-bold text-muted hover:text-foreground">Lista</button>
-          <button className="text-xs font-bold text-muted hover:text-foreground">Enlace</button>
+          <button type="button" className="text-xs font-bold text-muted hover:text-foreground">Lista</button>
+          <button type="button" className="text-xs font-bold text-muted hover:text-foreground">Enlace</button>
         </div>
 
         <p className="text-xs text-muted font-medium mb-4">Revise, escriba o elimine contenido directamente en esta respuesta. Guarde cualquier cambio antes de aprobar y enviar.</p>
 
         <textarea
+          aria-label="Borrador de respuesta generado por IA"
           value={respuesta}
           onChange={onCambiarRespuesta}
           className={`w-full flex-1 min-h-[300px] p-4 text-sm text-foreground bg-background border rounded-lg outline-none resize-none transition-colors ${hayCambios ? 'border-primary ring-2 ring-primary/20' : 'border-border focus:border-primary'}`}
@@ -67,16 +74,18 @@ export default function PanelBorradorIa({ respuesta, onCambiarRespuesta, hayCamb
       <div className="p-5 border-t border-border bg-neutral-soft/30 flex justify-end gap-3 rounded-b-xl">
         {editado && (
           <button
+            type="button"
             onClick={onGuardar}
-            className="px-6 py-2 border border-border bg-surface rounded-lg text-sm font-bold text-foreground hover:bg-neutral-soft transition-colors shadow-sm"
+            className="px-6 py-2 border border-border bg-surface rounded-lg text-sm font-bold text-foreground hover:bg-neutral-soft transition-colors shadow-sm cursor-pointer"
           >
             Guardar edición
           </button>
         )}
         <button
+          type="button"
           onClick={onEnviar}
           disabled={hayCambios || cargando}
-          className={`px-8 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all min-w-[160px] ${hayCambios ? 'bg-neutral-soft text-muted cursor-not-allowed' : 'bg-primary text-surface hover:bg-primary-hover shadow-sm'}`}
+          className={`px-8 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all min-w-[160px] cursor-pointer ${hayCambios ? 'bg-neutral-soft text-muted cursor-not-allowed' : 'bg-primary text-surface hover:bg-primary-hover shadow-sm'}`}
         >
           {cargando ? (
             <div className="w-4 h-4 border-2 border-surface border-t-transparent rounded-full animate-spin"></div>

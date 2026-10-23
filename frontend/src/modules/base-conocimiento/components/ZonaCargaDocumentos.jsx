@@ -2,16 +2,15 @@ import { useRef, useState } from 'react'
 import { FiUploadCloud } from 'react-icons/fi'
 
 export default function ZonaCargaDocumentos({ onArchivos }) {
-  const fileInputRef = useRef(null)
   const [arrastrando, setArrastrando] = useState(false)
+  const fileInputRef = useRef(null)
 
   const handleDragOver = (e) => {
     e.preventDefault()
     setArrastrando(true)
   }
 
-  const handleDragLeave = (e) => {
-    e.preventDefault()
+  const handleDragLeave = () => {
     setArrastrando(false)
   }
 
@@ -30,6 +29,8 @@ export default function ZonaCargaDocumentos({ onArchivos }) {
     <>
       <input
         ref={fileInputRef}
+        id="zona-carga-input"
+        aria-label="Seleccionar documentos para cargar"
         type="file"
         multiple
         accept=".pdf,.docx,.pptx,.txt"
@@ -38,7 +39,16 @@ export default function ZonaCargaDocumentos({ onArchivos }) {
       />
 
       <div
+        role="button"
+        tabIndex={0}
+        aria-label="Zona de carga de documentos. Haga clic o arrastre archivos aquí."
         onClick={() => fileInputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            fileInputRef.current?.click()
+          }
+        }}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}

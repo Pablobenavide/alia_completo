@@ -32,8 +32,8 @@ export default function AuditoriaIA() {
           <h1 className="text-2xl font-bold text-foreground">Monitoreo del modelo de lenguaje</h1>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="bg-surface rounded-xl p-5 border border-border animate-pulse h-28" />
+          {['skeleton-kpi-1', 'skeleton-kpi-2', 'skeleton-kpi-3', 'skeleton-kpi-4'].map((slotId) => (
+            <div key={slotId} className="bg-surface rounded-xl p-5 border border-border animate-pulse h-28" />
           ))}
         </div>
         <div className="mt-6 bg-surface rounded-xl border border-border animate-pulse h-64" />

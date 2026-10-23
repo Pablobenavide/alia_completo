@@ -113,6 +113,7 @@ def consultar_bandeja(
         f"""
         SELECT p.id_pqr, p.tracking_number, p.ticket_type, p.priority,
                p.department_code, p.due_date, p.created_at,
+               p.sanitized_text, p.original_text,
                rd.id_response, rd.ia_draft_text, rd.edited_text,
                rd.final_approved_text, rd.estado as estado_borrador,
                rd.was_modified, u.full_name as asignado_a,

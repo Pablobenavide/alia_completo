@@ -41,7 +41,9 @@ export default function ModalVistaPlantilla({ plantilla, onCerrar, onEditar }) {
             <h3 className="font-bold text-foreground text-base">{plantilla.nombre}</h3>
           </div>
           <button
+            type="button"
             onClick={onCerrar}
+            aria-label="Cerrar modal"
             className="p-1.5 text-muted hover:text-foreground rounded-lg hover:bg-neutral-soft transition-colors"
           >
             <FiX size={18} />
@@ -81,9 +83,9 @@ export default function ModalVistaPlantilla({ plantilla, onCerrar, onEditar }) {
           </div>
 
           <div>
-            <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-2">
+            <span className="text-xs font-bold text-muted uppercase tracking-wider block mb-2">
               Contenido con marcadores
-            </label>
+            </span>
             <div className="bg-background border border-border rounded-lg p-4 font-mono text-xs whitespace-pre-wrap leading-relaxed max-h-80 overflow-y-auto select-all">
               {plantilla.contenido}
             </div>

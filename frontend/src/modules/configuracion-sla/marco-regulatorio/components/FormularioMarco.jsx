@@ -7,8 +7,10 @@ export default function FormularioMarco({ modoEdicion, formData, onCambiar, onGu
       <form onSubmit={onGuardar}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nombre de la norma</label>
+            <label htmlFor="marco-nombre" className="block text-sm font-medium text-gray-700 mb-1">Nombre de la norma</label>
             <input
+              id="marco-nombre"
+              aria-label="Nombre de la norma"
               type="text"
               value={formData.nombre}
               onChange={e => onCambiar({ ...formData, nombre: e.target.value })}
@@ -28,8 +30,10 @@ export default function FormularioMarco({ modoEdicion, formData, onCambiar, onGu
             </label>
           </div>
           <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-1">Descripción / Notas</label>
+            <label htmlFor="marco-descripcion" className="block text-sm font-medium text-gray-700 mb-1">Descripción / Notas</label>
             <textarea
+              id="marco-descripcion"
+              aria-label="Descripción / Notas"
               value={formData.descripcion}
               onChange={e => onCambiar({ ...formData, descripcion: e.target.value })}
               className="w-full border border-gray-300 rounded-md p-2 text-sm outline-none focus:border-blue-500 h-20"

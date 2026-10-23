@@ -8,7 +8,12 @@ export default function TablaUsuarios({ usuarios, onAccion, onCambiarRol }) {
           <span className="absolute left-3 top-2.5 text-muted">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           </span>
-          <input type="text" placeholder="Buscar usuario" className="w-full border border-border rounded-full pl-9 pr-3 py-1.5 text-sm outline-none focus:border-primary" />
+          <input
+            type="text"
+            placeholder="Buscar usuario"
+            aria-label="Buscar usuario"
+            className="w-full border border-border rounded-full pl-9 pr-3 py-1.5 text-sm outline-none focus:border-primary"
+          />
         </div>
         <span className="text-xs text-muted font-bold">{usuarios.length} usuarios</span>
       </div>
@@ -34,6 +39,7 @@ export default function TablaUsuarios({ usuarios, onAccion, onCambiarRol }) {
                 <select
                   value={u.rol}
                   onChange={(e) => onCambiarRol(u, e.target.value)}
+                  aria-label={`Rol de ${u.nombre}`}
                   className="border border-border rounded p-1.5 text-sm bg-surface text-foreground font-medium w-28 focus:border-primary outline-none"
                 >
                   <option value="Supervisor">Supervisor</option>
@@ -48,13 +54,13 @@ export default function TablaUsuarios({ usuarios, onAccion, onCambiarRol }) {
               </td>
               <td className="p-4">
                 <div className="flex gap-4 justify-end text-muted">
-                  <button onClick={() => onAccion(u, 'password')} className="hover:text-primary transition-colors" title="Cambiar contraseña">
+                  <button type="button" onClick={() => onAccion(u, 'password')} aria-label={`Cambiar contraseña de ${u.nombre}`} className="hover:text-primary transition-colors" title="Cambiar contraseña">
                     <FiLock size={16} />
                   </button>
-                  <button onClick={() => onAccion(u, 'deshabilitar')} className="hover:text-warning transition-colors" title="Deshabilitar">
+                  <button type="button" onClick={() => onAccion(u, 'deshabilitar')} aria-label={`Deshabilitar a ${u.nombre}`} className="hover:text-warning transition-colors" title="Deshabilitar">
                     <FiAlertTriangle size={16} />
                   </button>
-                  <button onClick={() => onAccion(u, 'eliminar')} className="hover:text-danger transition-colors" title="Eliminar">
+                  <button type="button" onClick={() => onAccion(u, 'eliminar')} aria-label={`Eliminar a ${u.nombre}`} className="hover:text-danger transition-colors" title="Eliminar">
                     <FiTrash2 size={16} />
                   </button>
                 </div>

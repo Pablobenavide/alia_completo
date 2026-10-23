@@ -14,19 +14,20 @@ export default function VistaPreviaFormulario({ formulario }) {
         <div className="space-y-4 mb-6">
           {/* Selector de tipo (fijo) */}
           <div>
-            <label className="block text-xs font-bold text-foreground mb-1">
+            <span className="block text-xs font-bold text-foreground mb-1">
               Tipo de solicitud <span className="text-danger">*</span>
-            </label>
+            </span>
             <div className="w-full border border-border rounded p-2 text-xs bg-surface text-muted">Seleccione una opción</div>
           </div>
 
-          {formulario.fields.map((field, idx) => {
+          {formulario.fields.map((field) => {
+            const fieldKey = field.id || `preview-${field.type}-${(field.label || 'campo').replace(/\s+/g, '-')}`
             if (field.type === 'file') {
               return (
-                <div key={idx} className="pt-1">
-                  <label className="block text-xs font-bold text-foreground mb-1">
+                <div key={fieldKey} className="pt-1">
+                  <span className="block text-xs font-bold text-foreground mb-1">
                     {field.label || 'Documentos adjuntos'}
-                  </label>
+                  </span>
                   <div className="border border-dashed border-primary-soft bg-primary-soft/30 rounded p-3 text-center">
                     <span className="text-xs font-bold text-primary flex justify-center items-center gap-1"><FiPaperclip size={12} /> Adjunte documentos</span>
                   </div>
@@ -35,10 +36,10 @@ export default function VistaPreviaFormulario({ formulario }) {
             }
 
             return (
-              <div key={idx}>
-                <label className="block text-xs font-bold text-foreground mb-1">
+              <div key={fieldKey}>
+                <span className="block text-xs font-bold text-foreground mb-1">
                   {field.label || (field.type === 'number' ? 'Número' : 'Texto')} <span className="text-danger">*</span>
-                </label>
+                </span>
                 <div className="w-full border border-border rounded p-2 text-xs bg-surface text-muted">
                   {field.type === 'number' ? 'Ingrese un número' : 'Escriba su respuesta'}
                 </div>
@@ -59,9 +60,6 @@ export default function VistaPreviaFormulario({ formulario }) {
             <p className="text-[9px] text-primary/80 leading-tight">Esta vista previa no almacena ni envía respuestas.</p>
           </div>
         </div>
-
-        <button className="w-full bg-primary text-white rounded-md py-2 text-xs font-bold shadow-sm opacity-50 cursor-not-allowed">Enviar solicitud de prueba</button>
-        <p className="text-center text-[9px] text-muted mt-3 font-bold uppercase tracking-wider">Vista previa · No se envían respuestas</p>
       </div>
     </div>
   )

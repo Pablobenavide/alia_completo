@@ -2,14 +2,16 @@ import { FiPlus, FiMinus } from 'react-icons/fi'
 
 export default function AccordionTendencia({ abierto, onToggle, periodo, onCambiarPeriodo, filas }) {
   return (
-    <div className="bg-surface border border-border rounded-xl shadow-sm mb-8 overflow-hidden transition-all duration-300">
-      <div
+    <div className="bg-surface border border-border rounded-xl shadow-sm mb-8 overflow-hidden transition-colors duration-300">
+      <button
+        type="button"
         onClick={onToggle}
-        className="p-5 flex justify-between items-center cursor-pointer hover:bg-neutral-soft transition-colors"
+        className="w-full text-left p-5 flex justify-between items-center cursor-pointer hover:bg-neutral-soft transition-colors"
+        aria-expanded={abierto}
       >
         <span className="text-sm font-bold text-muted">Consultar tendencia y detalle del equipo</span>
         {abierto ? <FiMinus className="text-muted" /> : <FiPlus className="text-muted" />}
-      </div>
+      </button>
 
       {abierto && (
         <div className="border-t border-border p-5 bg-background animate-fade-in-down">
@@ -18,6 +20,7 @@ export default function AccordionTendencia({ abierto, onToggle, periodo, onCambi
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-muted">Período</span>
               <select
+                aria-label="Período de tendencia"
                 value={periodo}
                 onChange={(e) => onCambiarPeriodo(e.target.value)}
                 className="border border-primary text-primary font-bold text-xs rounded outline-none p-1.5 bg-surface cursor-pointer focus:ring-1 focus:ring-primary focus:border-primary"
@@ -38,8 +41,8 @@ export default function AccordionTendencia({ abierto, onToggle, periodo, onCambi
                 </tr>
               </thead>
               <tbody>
-                {filas.map((row, idx) => (
-                  <tr key={idx} className="border-b border-border hover:bg-neutral-soft transition-colors">
+                {filas.map((row) => (
+                  <tr key={row.week} className="border-b border-border hover:bg-neutral-soft transition-colors">
                     <td className="py-3 px-2 text-xs text-foreground font-medium">{row.week}</td>
                     <td className="py-3 px-2 text-xs text-primary font-bold">{row.tickets}</td>
                     <td className="py-3 px-2 text-xs text-foreground font-medium text-right">{row.accuracy}</td>

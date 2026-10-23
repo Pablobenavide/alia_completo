@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 
 import Layout from '../components/Layout/Layout'
+import AgentWorkspace from '../components/AgentWorkspace'
 import DashboardAdmin from '../modules/dashboard-admin/DashboardAdmin'
 import DashboardSupervisor from '../modules/dashboard-supervisor/DashboardSupervisor'
 import MiEquipo from '../modules/dashboard-supervisor/MiEquipo'
@@ -19,6 +20,7 @@ import BitacoraSeguridad from '../modules/seguridad/BitacoraSeguridad'
 import PublicForm from '../modules/public-form/PublicForm'
 import Login from '../modules/auth/Login'
 import { limpiarSesion } from '../security/tokenStorage'
+import { clearAllInRAMState } from '../config/queryClient'
 import { logout } from '../modules/auth/auth.service'
 import { rutaInicial, tieneAccesoRuta } from '../security/roleGuard'
 
@@ -30,8 +32,13 @@ export default function AppRouter({ user, setUser }) {
     tieneAccesoRuta(user, ruta) ? elemento : <Navigate to={getDefaultRoute()} replace />
   )
   const handleLogout = async () => {
-    await logout()
+    try {
+      await logout()
+    } catch {
+      // Ignora errores si el backend ya caducó sesión
+    }
     limpiarSesion()
+    await clearAllInRAMState()
     setUser(null)
   }
 
@@ -50,6 +57,7 @@ export default function AppRouter({ user, setUser }) {
             <Route path="dashboard" element={proteger('/dashboard', <DashboardSupervisor user={user} />)} />
 
             <Route path="bandeja" element={proteger('/bandeja', <BandejaRevision />)} />
+            <Route path="workspace" element={proteger('/bandeja', <AgentWorkspace />)} />
             <Route path="analisis" element={proteger('/analisis', <AnalisisReclamaciones />)} />
             <Route path="equipo" element={proteger('/equipo', <MiEquipo />)} />
             <Route path="historial" element={proteger('/historial', <AnalistaHistorial user={user} />)} />

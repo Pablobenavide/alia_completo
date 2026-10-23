@@ -28,26 +28,28 @@ export default function ModalCrearUsuario({
             <h2 className="text-lg font-bold text-foreground">Crear nuevo usuario</h2>
             <p className="text-sm text-muted mt-1">Registre los datos para crear el acceso del usuario.</p>
           </div>
-          <button onClick={onCerrar} className="text-muted hover:text-foreground"><FiX size={20} /></button>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar modal" className="text-muted hover:text-foreground"><FiX size={20} /></button>
         </div>
 
         <div className="p-6">
           <div className="mb-4">
-            <label className="block text-sm font-bold text-foreground mb-1">Nombre completo</label>
-            <input type="text" value={nombre} onChange={(event) => onCambiarNombre(event.target.value)} placeholder="Nombre completo" required className="w-full border border-border rounded p-2 text-sm outline-none focus:border-primary" />
+            <label htmlFor="crear-nombre" className="block text-sm font-bold text-foreground mb-1">Nombre completo</label>
+            <input id="crear-nombre" type="text" value={nombre} onChange={(event) => onCambiarNombre(event.target.value)} placeholder="Nombre completo" required className="w-full border border-border rounded p-2 text-sm outline-none focus:border-primary" />
           </div>
           <div className="mb-4">
-            <label className="block text-sm font-bold text-foreground mb-1">Correo corporativo</label>
-            <input type="email" value={correo} onChange={(event) => onCambiarCorreo(event.target.value)} placeholder="correo electrónico" required className="w-full border border-border rounded p-2 text-sm outline-none focus:border-primary" />
+            <label htmlFor="crear-correo" className="block text-sm font-bold text-foreground mb-1">Correo corporativo</label>
+            <input id="crear-correo" type="email" value={correo} onChange={(event) => onCambiarCorreo(event.target.value)} placeholder="correo electrónico" required className="w-full border border-border rounded p-2 text-sm outline-none focus:border-primary" />
           </div>
           <div className="mb-4">
-            <label className="block text-sm font-bold text-foreground mb-1">Contraseña inicial</label>
-            <input type="password" value={contrasena} onChange={(event) => onCambiarContrasena(event.target.value)} minLength={8} required className="w-full border border-border rounded p-2 text-sm outline-none focus:border-primary" />
+            <label htmlFor="crear-contrasena" className="block text-sm font-bold text-foreground mb-1">Contraseña inicial</label>
+            <input id="crear-contrasena" aria-label="Contraseña inicial" type="password" value={contrasena} onChange={(event) => onCambiarContrasena(event.target.value)} minLength={8} required className="w-full border border-border rounded p-2 text-sm outline-none focus:border-primary" />
           </div>
           <div className="flex gap-4 mb-6">
             <div className="flex-1">
-              <label className="block text-sm font-bold text-foreground mb-1">Rol</label>
+              <label htmlFor="crear-rol" className="block text-sm font-bold text-foreground mb-1">Rol</label>
               <select
+                id="crear-rol"
+                aria-label="Rol"
                 value={rol}
                 onChange={(e) => onCambiarRol(e.target.value)}
                 className="w-full border border-border rounded p-2 text-sm outline-none bg-surface focus:border-primary"
@@ -57,8 +59,10 @@ export default function ModalCrearUsuario({
               </select>
             </div>
             <div className="flex-1">
-              <label className="block text-sm font-bold text-foreground mb-1">Supervisor</label>
+              <label htmlFor="crear-supervisor" className="block text-sm font-bold text-foreground mb-1">Supervisor</label>
               <select
+                id="crear-supervisor"
+                aria-label="Supervisor"
                 value={supervisorSeleccionado}
                 onChange={(event) => onCambiarSupervisor(event.target.value)}
                 disabled={rol !== 'Analista'}
@@ -74,8 +78,9 @@ export default function ModalCrearUsuario({
 
           {rol === 'Analista' && (
             <div className="mb-6">
-              <label className="block text-sm font-bold text-foreground mb-1">Tickets por día</label>
+              <label htmlFor="crear-tickets-dia" className="block text-sm font-bold text-foreground mb-1">Tickets por día</label>
               <input
+                id="crear-tickets-dia"
                 type="number"
                 min="1"
                 value={ticketsPorDia}

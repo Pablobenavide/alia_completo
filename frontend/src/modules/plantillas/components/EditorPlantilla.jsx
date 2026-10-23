@@ -1,14 +1,62 @@
 import { useState, useEffect, useRef } from 'react'
 import { FiSave, FiX } from 'react-icons/fi'
 
-export default function EditorPlantilla({
-  plantillaEnEdicion,
-  onGuardar,
-  onCancelar,
-  guardando,
-  marcadorAInsertar,
-  onMarcadorConsumido,
-}) {
+function EditorHeader({ plantillaEnEdicion, hasContent, onLimpiar, onCancelar }) {
+  return (
+    <div className="flex items-center justify-between pb-4 mb-4 border-b border-border">
+      <div>
+        <h2 className="font-bold text-foreground text-base">
+          {plantillaEnEdicion ? 'Editar plantilla de respuesta' : 'Nueva plantilla de respuesta'}
+        </h2>
+        <p className="text-xs text-muted">
+          Configure la estructura del borrador que usará la IA cuando la resolución sea de este tipo.
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        {hasContent && !plantillaEnEdicion && (
+          <button
+            type="button"
+            onClick={onLimpiar}
+            className="text-xs text-muted hover:text-foreground border border-border rounded-lg px-2.5 py-1 transition-colors"
+            title="Limpiar todos los campos del formulario"
+          >
+            Limpiar campos
+          </button>
+        )}
+        {plantillaEnEdicion && (
+          <button
+            type="button"
+            onClick={onCancelar}
+            className="flex items-center gap-1 text-xs text-muted hover:text-foreground border border-border rounded-lg px-2.5 py-1 transition-colors"
+          >
+            <FiX size={14} /> Cancelar edición
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function MarcadoresRapidosBar({ tags, onInsertar }) {
+  return (
+    <div className="flex items-center gap-1.5 flex-wrap">
+      <span className="text-[11px] text-muted">Insertar rápido:</span>
+      {tags.map((tag) => (
+        <button
+          key={tag}
+          type="button"
+          onClick={() => onInsertar(tag)}
+          className="px-2 py-0.5 rounded bg-background border border-border text-[11px] font-mono text-primary hover:bg-primary-soft/50 transition-colors"
+          title={`Insertar ${tag} en el cursor`}
+        >
+          {tag}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function useEditorPlantillaState({ plantillaEnEdicion, marcadorAInsertar, onMarcadorConsumido }) {
   const [prevPlantilla, setPrevPlantilla] = useState(plantillaEnEdicion)
   const [nombre, setNombre] = useState(plantillaEnEdicion?.nombre || '')
   const [tipoResolucion, setTipoResolucion] = useState(plantillaEnEdicion?.tipo_resolucion || 'procedente')
@@ -35,28 +83,30 @@ export default function EditorPlantilla({
 
   // Insertar marcador en la posición del cursor si viene desde la guía o botones
   useEffect(() => {
-    if (marcadorAInsertar && textareaRef.current) {
-      const textarea = textareaRef.current
-      const start = textarea.selectionStart || 0
-      const end = textarea.selectionEnd || 0
-      const nuevoTexto =
-        contenido.substring(0, start) +
-        marcadorAInsertar +
-        contenido.substring(end)
-      setContenido(nuevoTexto)
+    if (!marcadorAInsertar || !textareaRef.current) return
 
-      setTimeout(() => {
-        textarea.focus()
-        textarea.setSelectionRange(
-          start + marcadorAInsertar.length,
-          start + marcadorAInsertar.length
-        )
-      }, 50)
+    const textarea = textareaRef.current
+    const start = textarea.selectionStart || 0
+    const end = textarea.selectionEnd || 0
+    const nuevoTexto =
+      contenido.substring(0, start) +
+      marcadorAInsertar +
+      contenido.substring(end)
+    setContenido(nuevoTexto)
 
-      if (onMarcadorConsumido) {
-        onMarcadorConsumido()
-      }
+    const timer = setTimeout(() => {
+      textarea.focus()
+      textarea.setSelectionRange(
+        start + marcadorAInsertar.length,
+        start + marcadorAInsertar.length
+      )
+    }, 50)
+
+    if (onMarcadorConsumido) {
+      onMarcadorConsumido()
     }
+
+    return () => clearTimeout(timer)
   }, [marcadorAInsertar, contenido, onMarcadorConsumido])
 
   const handleInsertarTagRapido = (tag) => {
@@ -84,6 +134,51 @@ export default function EditorPlantilla({
     setErrorValidacion(null)
   }
 
+  return {
+    nombre,
+    setNombre,
+    tipoResolucion,
+    setTipoResolucion,
+    contenido,
+    setContenido,
+    activa,
+    setActiva,
+    errorValidacion,
+    setErrorValidacion,
+    textareaRef,
+    handleInsertarTagRapido,
+    limpiarFormulario,
+  }
+}
+
+export default function EditorPlantilla({
+  plantillaEnEdicion,
+  onGuardar,
+  onCancelar,
+  guardando,
+  marcadorAInsertar,
+  onMarcadorConsumido,
+}) {
+  const {
+    nombre,
+    setNombre,
+    tipoResolucion,
+    setTipoResolucion,
+    contenido,
+    setContenido,
+    activa,
+    setActiva,
+    errorValidacion,
+    setErrorValidacion,
+    textareaRef,
+    handleInsertarTagRapido,
+    limpiarFormulario,
+  } = useEditorPlantillaState({
+    plantillaEnEdicion,
+    marcadorAInsertar,
+    onMarcadorConsumido,
+  })
+
   const handleCancelar = () => {
     limpiarFormulario()
     if (onCancelar) onCancelar()
@@ -110,7 +205,6 @@ export default function EditorPlantilla({
       activa,
     })
 
-    // Limpiar todos los inputs si se guardó con éxito
     if (exito !== false) {
       limpiarFormulario()
     }
@@ -126,38 +220,13 @@ export default function EditorPlantilla({
   ]
 
   return (
-    <div className="bg-surface rounded-xl border border-border shadow-sm p-6 mb-8 transition-all">
-      <div className="flex items-center justify-between pb-4 mb-4 border-b border-border">
-        <div>
-          <h2 className="font-bold text-foreground text-base">
-            {plantillaEnEdicion ? 'Editar plantilla de respuesta' : 'Nueva plantilla de respuesta'}
-          </h2>
-          <p className="text-xs text-muted">
-            Configure la estructura del borrador que usará la IA cuando la resolución sea de este tipo.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {(nombre || contenido) && !plantillaEnEdicion && (
-            <button
-              type="button"
-              onClick={limpiarFormulario}
-              className="text-xs text-muted hover:text-foreground border border-border rounded-lg px-2.5 py-1 transition-colors"
-              title="Limpiar todos los campos del formulario"
-            >
-              Limpiar campos
-            </button>
-          )}
-          {plantillaEnEdicion && (
-            <button
-              type="button"
-              onClick={handleCancelar}
-              className="flex items-center gap-1 text-xs text-muted hover:text-foreground border border-border rounded-lg px-2.5 py-1 transition-colors"
-            >
-              <FiX size={14} /> Cancelar edición
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="bg-surface rounded-xl border border-border shadow-sm p-6 mb-8 transition-colors">
+      <EditorHeader
+        plantillaEnEdicion={plantillaEnEdicion}
+        hasContent={Boolean(nombre || contenido)}
+        onLimpiar={limpiarFormulario}
+        onCancelar={handleCancelar}
+      />
 
       {errorValidacion && (
         <div className="mb-4 p-3 bg-danger-soft border border-red-200 text-danger text-xs font-bold rounded-lg animate-fade-in-up">
@@ -168,10 +237,11 @@ export default function EditorPlantilla({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="md:col-span-2">
-            <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+            <label htmlFor="plantilla-nombre" className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
               Nombre de la plantilla <span className="text-danger">*</span>
             </label>
             <input
+              id="plantilla-nombre"
               type="text"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
@@ -182,10 +252,11 @@ export default function EditorPlantilla({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+            <label htmlFor="plantilla-tipo-resolucion" className="block text-xs font-bold text-foreground uppercase tracking-wider mb-1">
               Tipo de resolución <span className="text-danger">*</span>
             </label>
             <select
+              id="plantilla-tipo-resolucion"
               value={tipoResolucion}
               onChange={(e) => setTipoResolucion(e.target.value)}
               className="w-full border border-border rounded-lg p-2.5 text-sm outline-none bg-background focus:border-primary transition-colors font-medium"
@@ -200,25 +271,13 @@ export default function EditorPlantilla({
 
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="block text-xs font-bold text-foreground uppercase tracking-wider">
+            <label htmlFor="plantilla-contenido" className="block text-xs font-bold text-foreground uppercase tracking-wider">
               Contenido de la plantilla <span className="text-danger">*</span>
             </label>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] text-muted">Insertar rápido:</span>
-              {tagsComunes.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => handleInsertarTagRapido(tag)}
-                  className="px-2 py-0.5 rounded bg-background border border-border text-[11px] font-mono text-primary hover:bg-primary-soft/50 transition-colors"
-                  title={`Insertar ${tag} en el cursor`}
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
+            <MarcadoresRapidosBar tags={tagsComunes} onInsertar={handleInsertarTagRapido} />
           </div>
           <textarea
+            id="plantilla-contenido"
             ref={textareaRef}
             rows={8}
             value={contenido}
@@ -230,8 +289,9 @@ export default function EditorPlantilla({
         </div>
 
         <div className="flex items-center justify-between pt-2">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
+          <label htmlFor="plantilla-activa" className="flex items-center gap-2 cursor-pointer select-none">
             <input
+              id="plantilla-activa"
               type="checkbox"
               checked={activa}
               onChange={(e) => setActiva(e.target.checked)}

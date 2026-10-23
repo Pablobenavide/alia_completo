@@ -6,7 +6,7 @@ function formatearTamano(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export default function PendientesGuardar({ archivos, onQuitar, onGuardar }) {
+export default function PendientesGuardar({ archivos, onQuitar, onGuardar, deshabilitado = false }) {
   if (archivos.length === 0) return null
 
   return (
@@ -16,15 +16,26 @@ export default function PendientesGuardar({ archivos, onQuitar, onGuardar }) {
           Archivos por guardar <span className="text-muted font-normal">({archivos.length})</span>
         </h2>
         <button
+          type="button"
           onClick={onGuardar}
-          className="px-4 py-2 bg-primary hover:bg-primary-hover text-surface rounded-md text-sm font-bold transition-colors shadow-sm flex items-center gap-2"
+          disabled={deshabilitado}
+          className={`px-4 py-2 rounded-md text-sm font-bold transition-colors shadow-sm flex items-center gap-2 cursor-pointer ${
+            deshabilitado
+              ? 'bg-neutral-soft text-muted cursor-not-allowed'
+              : 'bg-primary hover:bg-primary-hover text-surface'
+          }`}
         >
-          <FiSave size={16} /> Guardar documentos
+          {deshabilitado ? (
+            <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          ) : (
+            <FiSave size={16} />
+          )}
+          {deshabilitado ? 'Indexando...' : 'Guardar documentos'}
         </button>
       </div>
       <ul className="divide-y divide-border">
         {archivos.map((file, idx) => (
-          <li key={`${file.name}-${idx}`} className="p-4 flex items-center justify-between gap-4">
+          <li key={`${file.name}-${file.size}-${file.lastModified || file.name}`} className="p-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <FiFileText className="text-primary shrink-0" size={18} />
               <div className="min-w-0">
@@ -33,9 +44,14 @@ export default function PendientesGuardar({ archivos, onQuitar, onGuardar }) {
               </div>
             </div>
             <button
+              type="button"
               onClick={() => onQuitar(idx)}
-              className="text-muted hover:text-danger transition-colors shrink-0"
+              disabled={deshabilitado}
+              className={`transition-colors shrink-0 p-1 rounded ${
+                deshabilitado ? 'text-muted/40 cursor-not-allowed' : 'text-muted hover:text-danger cursor-pointer'
+              }`}
               title="Quitar archivo"
+              aria-label={`Quitar archivo ${file.name}`}
             >
               <FiX size={16} />
             </button>

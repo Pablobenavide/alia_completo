@@ -22,8 +22,10 @@ export const ENDPOINTS = {
   tickets: {
     listar: '/tickets',
     detalle: (id) => `/tickets/${id}`,
-    bandeja: '/tickets/bandeja',
+    bandeja: '/recepcion/bandeja',
     historial: '/tickets/historial',
+    aprobar: (idResponse) => `/recepcion/respuestas/${idResponse}/aprobar`,
+    guardarEdicion: (idResponse) => `/recepcion/respuestas/${idResponse}/edicion`,
   },
   conocimiento: {
     documentos: (idOrganizacion) => `/conocimiento/organizacion/${idOrganizacion}/documentos`,
@@ -40,6 +42,13 @@ export const ENDPOINTS = {
   rag: {
     buscarContexto: '/base-conocimiento/buscar-contexto',
     generarBorrador: '/base-conocimiento/generar-borrador',
+  },
+  sla: {
+    configuracion: '/configuracion-sla',
+    historial: '/configuracion-sla/historial',
+  },
+  dashboard: {
+    indicadoresMaestro: '/dashboard/maestro/indicadores',
   },
 }
 

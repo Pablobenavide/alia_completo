@@ -16,6 +16,8 @@ export default function AnalistaHistorial() {
           <div className="relative w-full md:w-96">
             <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input
+              id="historial-busqueda-ticket"
+              aria-label="Buscar por número de ticket"
               type="text"
               placeholder="Buscar por número de ticket"
               value={searchTerm}
@@ -24,13 +26,13 @@ export default function AnalistaHistorial() {
             />
           </div>
           <div className="flex gap-3">
-            <select className="border border-border text-sm rounded outline-none px-3 py-2 bg-surface text-foreground focus:border-primary">
+            <select aria-label="Filtrar por tipo de trámite" className="border border-border text-sm rounded outline-none px-3 py-2 bg-surface text-foreground focus:border-primary">
               <option>Todos los tipos</option>
               <option>Petición</option>
               <option>Queja</option>
               <option>Reclamo</option>
             </select>
-            <select className="border border-border text-sm rounded outline-none px-3 py-2 bg-surface text-foreground focus:border-primary">
+            <select aria-label="Filtrar por período de tiempo" className="border border-border text-sm rounded outline-none px-3 py-2 bg-surface text-foreground focus:border-primary">
               <option>Últimos 30 días</option>
               <option>Este año</option>
             </select>

@@ -1,23 +1,45 @@
 import { FiAlertTriangle } from 'react-icons/fi'
+import Modal from '../../../components/Modal/Modal'
 
-export default function ModalEliminarDocumento({ documento, onCerrar, onConfirmar }) {
+export default function ModalEliminarDocumento({ documento, onCerrar, onConfirmar, cargando = false }) {
   if (!documento) return null
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 animate-fade-in-bg p-4">
-      <div className="bg-surface rounded-xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col p-6 animate-scale-in border border-border">
-        <div className="w-10 h-10 rounded-full bg-danger-soft text-danger flex items-center justify-center mb-4">
-          <FiAlertTriangle size={20} />
+    <Modal
+      isOpen={Boolean(documento)}
+      onClose={onCerrar}
+      maxWidth="max-w-sm"
+      icon={<FiAlertTriangle size={20} />}
+      iconBg="bg-danger-soft"
+      iconColor="text-danger"
+      title="¿Eliminar este documento?"
+      footer={
+        <div className="flex gap-3 justify-end w-full">
+          <button
+            type="button"
+            onClick={onCerrar}
+            disabled={cargando}
+            className="px-4 py-2 text-foreground font-bold border border-border rounded-md hover:bg-neutral-soft text-sm transition-colors cursor-pointer disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={onConfirmar}
+            disabled={cargando}
+            className="px-4 py-2 bg-danger hover:bg-red-700 text-surface rounded-md text-sm font-bold transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-50"
+          >
+            {cargando && <div className="w-4 h-4 border-2 border-surface border-t-transparent rounded-full animate-spin" />}
+            {cargando ? 'Eliminando...' : 'Eliminar documento'}
+          </button>
         </div>
-        <h2 className="text-xl font-bold text-foreground mb-2">¿Eliminar este documento?</h2>
-        <p className="text-sm text-muted mb-6">
-          Se eliminará <strong>{documento.nombre}</strong> de la base de conocimiento de la IA. Esta acción no se puede deshacer.
+      }
+    >
+      <div className="p-6">
+        <p className="text-sm text-muted">
+          Se eliminará permanentemente <strong className="text-foreground">{documento.nombre}</strong> y todos sus fragmentos indexados de la base de conocimiento. Esta acción no se puede deshacer.
         </p>
-        <div className="flex gap-3 justify-end">
-          <button onClick={onCerrar} className="px-4 py-2 text-foreground font-bold border border-border rounded-md hover:bg-neutral-soft text-sm transition-colors">Cancelar</button>
-          <button onClick={onConfirmar} className="px-4 py-2 bg-danger hover:bg-red-700 text-surface rounded-md text-sm font-bold transition-colors">Eliminar documento</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }

@@ -1,15 +1,19 @@
-import { useEffect } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { FiCheckCircle, FiInfo, FiAlertCircle } from 'react-icons/fi'
 
 // type: 'success' | 'error' | 'info'
 export default function Message({ message, type = 'success', onClose }) {
+  const onTimeout = useEffectEvent(() => {
+    onClose?.()
+  })
+
   useEffect(() => {
     if (!message) return
     const timer = setTimeout(() => {
-      onClose()
+      onTimeout()
     }, 3000)
     return () => clearTimeout(timer)
-  }, [message, onClose])
+  }, [message])
 
   if (!message) return null
 
@@ -24,7 +28,7 @@ export default function Message({ message, type = 'success', onClose }) {
 
   return (
     <div className="fixed bottom-6 right-6 z-50 animate-fade-in-down">
-      <div className={`flex items-center gap-3 px-4 py-3 rounded-lg border shadow-lg bg-surface`}>
+      <div className="flex items-center gap-3 px-4 py-3 rounded-lg border shadow-lg bg-surface">
         {getIcon()}
         <span className="font-bold text-sm text-foreground">{message}</span>
       </div>

@@ -2,6 +2,8 @@ import { useState } from 'react'
 
 import { guardarSesion } from '../../security/tokenStorage'
 import { login } from './auth.service'
+import { playLoginExpansionTransition } from './utils/loginTransition'
+import AliaHologram from '../../components/AliaHologram/AliaHologram'
 import PanelMarca from './components/PanelMarca'
 import FormularioAcceso from './components/FormularioAcceso'
 import ModalRestablecer from './components/ModalRestablecer'
@@ -14,8 +16,9 @@ export default function Login({ onLogin }) {
   const [resetOk, setResetOk] = useState(false)
   const [error, setError] = useState('')
   const [cargando, setCargando] = useState(false)
+  const [isExiting, setIsExiting] = useState(false)
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, originCoords) => {
     e.preventDefault()
     setError('')
     setCargando(true)
@@ -25,8 +28,17 @@ export default function Login({ onLogin }) {
         throw new Error(`La cuenta corresponde al rol ${session.role}. Seleccione ese rol para ingresar.`)
       }
       guardarSesion(session)
+
+      // Iniciar el desvanecimiento de la pantalla de login
+      setIsExiting(true)
+
+      // Disparar la expansión del punto blanco rápido (ratón o mitad del botón si fue Enter)
+      await playLoginExpansionTransition(originCoords)
+
+      // Dar ingreso al sistema
       onLogin(session)
     } catch (loginError) {
+      setIsExiting(false)
       const mensaje =
         loginError.response?.data?.detail ||
         loginError.message ||
@@ -38,7 +50,10 @@ export default function Login({ onLogin }) {
   }
 
   return (
-    <div className="min-h-screen flex bg-background text-foreground relative">
+    <div className={`min-h-screen flex alia-login-screen text-foreground relative overflow-hidden ${isExiting ? 'is-exiting' : ''}`}>
+      {/* Fondo interactivo holográfico continuo a pantalla completa */}
+      <AliaHologram className="hidden lg:block" />
+
       <ModalRestablecer
         abierto={showResetModal}
         onCerrar={() => setShowResetModal(false)}

@@ -1,17 +1,40 @@
+import apiClient from '../../services/apiClient'
 import { ENDPOINTS } from '../../services/endpoints'
-
-// Servicio de configuración normativa (SLA, tipologías y marco regulatorio).
-//
-// TODO(backend): conectar contra el API REST usando `apiClient` y `ENDPOINTS.organizacion`:
-//   import apiClient from '../../services/apiClient'
-//   export const getSla = () => apiClient.get(ENDPOINTS.organizacion.sla)
-//   export const guardarSla = (payload) => apiClient.put(ENDPOINTS.organizacion.sla, payload)
-//
-// Hoy estos parámetros se guardan en el navegador con `localStorage`
-// (claves `pqr-sla-<orgId>` y `pqr-tipologias-<orgId>`) desde
-// `modules/configuracion-sla/Organizacion.jsx`.
 
 export const SLA_KEY = (orgId) => `pqr-sla-${orgId}`
 export const TIPOLOGIAS_KEY = (orgId) => `pqr-tipologias-${orgId}`
 
-export default { SLA_KEY, TIPOLOGIAS_KEY, ENDPOINTS }
+/**
+ * Obtiene la configuración de términos de SLA de la organización,
+ * incluyendo las sugerencias automáticas de la Ley 1755 de 2015.
+ */
+export async function obtenerSla() {
+  const response = await apiClient.get(ENDPOINTS.sla.configuracion)
+  return response.data
+}
+
+/**
+ * Guarda los nuevos términos de respuesta para cada tipo de PQR.
+ * Valida enteros positivos y registra en el historial del backend.
+ * @param {Array<{ ticket_type: string, dias_limite: number }>} parametros
+ */
+export async function guardarSla(parametros) {
+  const response = await apiClient.put(ENDPOINTS.sla.configuracion, { parametros })
+  return response.data
+}
+
+/**
+ * Obtiene el historial cronológico de cambios de configuración de términos de SLA.
+ */
+export async function obtenerHistorialSla() {
+  const response = await apiClient.get(ENDPOINTS.sla.historial)
+  return response.data
+}
+
+export default {
+  SLA_KEY,
+  TIPOLOGIAS_KEY,
+  obtenerSla,
+  guardarSla,
+  obtenerHistorialSla,
+}

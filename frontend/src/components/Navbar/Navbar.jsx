@@ -21,20 +21,36 @@ export default function Navbar({ toggleSidebar, user }) {
     <>
       <header className="h-16 bg-surface border-b border-border flex items-center justify-between px-4 lg:px-8">
         <div className="flex items-center gap-4">
-          <button onClick={toggleSidebar} className="p-2 text-muted hover:bg-neutral-soft rounded-md lg:hidden">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label="Alternar menú lateral"
+            className="p-2 text-muted hover:bg-neutral-soft rounded-md lg:hidden"
+          >
             <FiMenu size={20} />
           </button>
         </div>
 
         <div className="flex items-center gap-6 relative">
-          <button onClick={handleNotificationClick} className="relative p-2 text-muted hover:bg-neutral-soft rounded-full transition-colors">
+          <button
+            type="button"
+            onClick={handleNotificationClick}
+            aria-label="Ver notificaciones"
+            className="relative p-2 text-muted hover:bg-neutral-soft rounded-full transition-colors"
+          >
             <FiBell size={20} />
             {hasNotification && (
               <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-danger rounded-full border-2 border-surface"></span>
             )}
           </button>
 
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => setDropdownOpen(!dropdownOpen)}>
+          <button
+            type="button"
+            aria-expanded={dropdownOpen}
+            aria-label="Menú de usuario"
+            className="flex items-center gap-3 cursor-pointer text-left bg-transparent border-none p-0"
+            onClick={() => setDropdownOpen(!dropdownOpen)}
+          >
             <div className="w-8 h-8 rounded-full bg-primary-soft text-primary flex items-center justify-center font-bold text-sm">
               {user?.full_name?.split(' ').map(n => n[0]).join('') || 'U'}
             </div>
@@ -42,7 +58,7 @@ export default function Navbar({ toggleSidebar, user }) {
               <p className="text-sm font-bold text-foreground leading-tight">{user?.full_name || 'Usuario'}</p>
               <p className="text-xs text-muted">Usuario {user?.role?.toLowerCase() || 'maestro'} <FiChevronDown className="inline" /></p>
             </div>
-          </div>
+          </button>
 
           {dropdownOpen && (
             <div className="absolute top-12 right-0 w-48 bg-surface rounded-md shadow-lg border border-border py-1 z-50 animate-fade-in-down">
@@ -51,11 +67,19 @@ export default function Navbar({ toggleSidebar, user }) {
                 <p className="text-xs text-muted">{user?.role}</p>
               </div>
               
-              <button onClick={handleProfileClick} className="w-full text-left px-4 py-2 text-sm text-foreground hover:bg-neutral-soft flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleProfileClick}
+                className="w-full text-left px-4 py-2 text-sm text-foreground hover:bg-neutral-soft flex items-center gap-2"
+              >
                 <FiUser size={16} /> Mi perfil
               </button>
               {user?.role === 'Maestro' && (
-                <button onClick={() => { setDropdownOpen(false); navigate('/organizacion'); }} className="w-full text-left px-4 py-2 text-sm text-foreground hover:bg-neutral-soft flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setDropdownOpen(false); navigate('/organizacion'); }}
+                  className="w-full text-left px-4 py-2 text-sm text-foreground hover:bg-neutral-soft flex items-center gap-2"
+                >
                   <FiSettings size={16} /> Configuración
                 </button>
               )}
@@ -67,7 +91,12 @@ export default function Navbar({ toggleSidebar, user }) {
       {showProfile && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fade-in-bg">
           <div className="bg-surface w-full max-w-sm rounded-xl shadow-lg border border-border overflow-hidden animate-scale-in relative">
-            <button onClick={() => setShowProfile(false)} className="absolute top-4 right-4 text-muted hover:text-foreground transition-colors">
+            <button
+              type="button"
+              onClick={() => setShowProfile(false)}
+              aria-label="Cerrar perfil de usuario"
+              className="absolute top-4 right-4 text-muted hover:text-foreground transition-colors"
+            >
               <FiX size={20} />
             </button>
             <div className="p-6 text-center border-b border-border">
@@ -85,8 +114,8 @@ export default function Navbar({ toggleSidebar, user }) {
                   <FiMail size={16} />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-muted uppercase">Correo electrónico</p>
-                  <p className="font-medium text-foreground">{user?.email || ''}</p>
+                  <p className="text-xs text-muted">Correo electrónico</p>
+                  <p className="font-bold text-foreground">{user?.email || 'usuario@sistema.com'}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 text-sm">
@@ -94,8 +123,8 @@ export default function Navbar({ toggleSidebar, user }) {
                   <FiBriefcase size={16} />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-muted uppercase">Organización</p>
-                  <p className="font-medium text-foreground">{user?.nombre_organizacion || ''}</p>
+                  <p className="text-xs text-muted">Organización ID</p>
+                  <p className="font-bold text-foreground">{user?.id_organizacion || 'org-demo'}</p>
                 </div>
               </div>
             </div>
