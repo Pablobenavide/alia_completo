@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List
 import uuid
 
-
 @dataclass
 class BaseEvent:
     event_id: str = field(default_factory=lambda: str(uuid.uuid4()))
@@ -12,7 +11,6 @@ class BaseEvent:
     @property
     def event_name(self) -> str:
         return self.__class__.__name__
-
 
 @dataclass
 class PQRReceivedEvent(BaseEvent):
@@ -26,7 +24,6 @@ class PQRReceivedEvent(BaseEvent):
     external_reference: Optional[str] = None
     variables_sistema: Dict[str, Any] = field(default_factory=dict)
 
-
 @dataclass
 class PQRSanitizedEvent(BaseEvent):
     id_pqr: str = ""
@@ -39,7 +36,6 @@ class PQRSanitizedEvent(BaseEvent):
     external_reference: Optional[str] = None
     variables_sistema: Dict[str, Any] = field(default_factory=dict)
 
-
 @dataclass
 class RAGContextRetrievedEvent(BaseEvent):
     id_pqr: str = ""
@@ -47,7 +43,6 @@ class RAGContextRetrievedEvent(BaseEvent):
     tracking_number: str = ""
     total_fragmentos: int = 0
     fragmentos_fuentes: List[str] = field(default_factory=list)
-
 
 @dataclass
 class DraftGeneratedEvent(BaseEvent):
@@ -62,7 +57,6 @@ class DraftGeneratedEvent(BaseEvent):
     ai_model_version: str = "unknown"
     advertencias: List[str] = field(default_factory=list)
 
-
 @dataclass
 class PQRAssignedEvent(BaseEvent):
     id_pqr: str = ""
@@ -71,7 +65,6 @@ class PQRAssignedEvent(BaseEvent):
     tracking_number: str = ""
     assigned_to_user_id: Optional[str] = None
     analyst_name: Optional[str] = None
-
 
 @dataclass
 class PQRApprovedEvent(BaseEvent):

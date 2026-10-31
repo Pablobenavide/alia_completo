@@ -1,17 +1,4 @@
-/**
- * @file secureVault.js
- * @description Bóveda Criptográfica en Memoria RAM con Estructuras Binarias Nativas,
- * Memory Zeroing físico (.fill(0)), Sliding TTL de 5 minutos y Pinning por ruta.
- *
- * REGLAS ESTRICTAS DE APPSec Y RENDIMIENTO:
- * 1. PROHIBIDO Base64 / Hex: Cero strings inmutables en el Heap de V8.
- *    Flujo: TextEncoder -> Uint8Array -> AES-GCM (SubtleCrypto) -> Uint8Array.
- * 2. Formato en Map: { iv: Uint8Array, ciphertext: Uint8Array, lastAccessed: number, isPinned: boolean }.
- * 3. Memory Zeroing Físico: shredEntry(key) sobrescribe físicamente los bytes
- *    con .fill(0) en iv y ciphertext antes de eliminar la entrada del Map.
- * 4. Sliding TTL de 5 Minutos (300,000 ms) para rutas inactivas.
- * 5. Pinning de rutas activas: Las llaves fijadas no expiran mientras el componente esté en pantalla.
- */
+// Bóveda Criptográfica en Memoria RAM con Estructuras Binarias Nativas,.
 
 // Tiempo de vida de inactividad por ruta: 5 minutos
 export const INACTIVITY_TTL_MS = 5 * 60 * 1000 // 300,000 ms
@@ -34,9 +21,7 @@ const metrics = {
   bytesZeroed: 0,
 }
 
-/**
- * Obtiene la API criptográfica nativa disponible (navegador o entorno de pruebas).
- */
+// Obtiene la API criptográfica nativa disponible (navegador o entorno de pruebas).
 function getCrypto() {
   if (typeof window !== 'undefined' && window.crypto && window.crypto.subtle) {
     return window.crypto
@@ -47,10 +32,7 @@ function getCrypto() {
   throw new Error('[SecureVault] Web Crypto API no está disponible en este entorno.')
 }
 
-/**
- * Obtiene o inicializa la llave criptográfica efímera en RAM.
- * extractable: false es OBLIGATORIO para evitar la extracción de la llave desde DevTools.
- */
+// Obtiene o inicializa la llave criptográfica efímera en RAM.
 async function getVaultKey() {
   if (!keyPromise) {
     const cryptoInstance = getCrypto()
@@ -66,9 +48,7 @@ async function getVaultKey() {
   return keyPromise
 }
 
-/**
- * Normaliza de forma determinista la clave de caché.
- */
+// Normaliza de forma determinista la clave de caché.
 export function normalizeVaultKey(key) {
   if (typeof key === 'string') return key
   try {
@@ -78,13 +58,7 @@ export function normalizeVaultKey(key) {
   }
 }
 
-/**
- * Destrucción física de memoria (Memory Zeroing):
- * Sobrescribe físicamente con ceros los arreglos binarios en el Heap antes de borrarlos.
- *
- * @param {string|Array|Object} key - Clave del elemento a triturar
- * @returns {boolean} true si el elemento existía y fue destruido
- */
+// Destrucción física de memoria (Memory Zeroing):.
 export function shredEntry(key) {
   const normKey = normalizeVaultKey(key)
   const entry = vault.get(normKey)
@@ -113,10 +87,7 @@ export function shredEntry(key) {
   return true
 }
 
-/**
- * Fija una clave en RAM para evitar que expire por inactividad mientras
- * el usuario permanezca en la ruta o pantalla asociada.
- */
+// Fija una clave en RAM para evitar que expire por inactividad mientras.
 export function pinKey(key) {
   const normKey = normalizeVaultKey(key)
   const entry = vault.get(normKey)
@@ -126,10 +97,7 @@ export function pinKey(key) {
   }
 }
 
-/**
- * Desmarca el fijado de una clave al salir de la ruta, iniciando la
- * cuenta regresiva de 5 minutos de inactividad antes de su trituración.
- */
+// Desmarca el fijado de una clave al salir de la ruta, iniciando la.
 export function unpinKey(key) {
   const normKey = normalizeVaultKey(key)
   const entry = vault.get(normKey)
@@ -139,9 +107,7 @@ export function unpinKey(key) {
   }
 }
 
-/**
- * Actualiza la marca de tiempo de último acceso de una clave existente.
- */
+// Actualiza la marca de tiempo de último acceso de una clave existente.
 export function touchKey(key) {
   const normKey = normalizeVaultKey(key)
   const entry = vault.get(normKey)
@@ -150,14 +116,7 @@ export function touchKey(key) {
   }
 }
 
-/**
- * Almacena un dato cifrado en la bóveda de memoria utilizando EXCLUSIVAMENTE
- * binarios puros (Uint8Array), sin Base64 ni hexadecimales.
- *
- * @param {string|Array|Object} key - Clave del recurso
- * @param {any} data - Objeto o dato plano a cifrar
- * @param {Object} options - { isPinned: boolean }
- */
+// Almacena un dato cifrado en la bóveda de memoria utilizando EXCLUSIVAMENTE.
 export async function setEncryptedItem(key, data, options = {}) {
   if (data === undefined) return undefined
 
@@ -201,12 +160,7 @@ export async function setEncryptedItem(key, data, options = {}) {
   return data
 }
 
-/**
- * Descifra un registro de la bóveda binaria si no ha expirado por inactividad.
- *
- * @param {string|Array|Object} key
- * @returns {Promise<any|null>}
- */
+// Descifra un registro de la bóveda binaria si no ha expirado por inactividad.
 export async function getEncryptedItem(key) {
   const normKey = normalizeVaultKey(key)
   const entry = vault.get(normKey)
@@ -250,9 +204,7 @@ export async function getEncryptedItem(key) {
   }
 }
 
-/**
- * Verifica si una clave existe y está vigente en la bóveda.
- */
+// Verifica si una clave existe y está vigente en la bóveda.
 export function hasEncryptedItem(key) {
   const normKey = normalizeVaultKey(key)
   const entry = vault.get(normKey)
@@ -264,12 +216,7 @@ export function hasEncryptedItem(key) {
   return true
 }
 
-/**
- * Wrapper universal para consultas:
- * Revisa la bóveda binaria en RAM. Si está vigente, descifra en microsegundos;
- * si no existe o expiró por inactividad (> 5 min), ejecuta fetcherFn(), cifra
- * en binario nativo y devuelve el dato.
- */
+// Wrapper universal para consultas:.
 export async function withEncryptedVault(cacheKey, fetcherFn, options = {}) {
   const normKey = normalizeVaultKey(cacheKey)
 
@@ -294,11 +241,7 @@ export async function withEncryptedVault(cacheKey, fetcherFn, options = {}) {
   return freshData
 }
 
-/**
- * Recolector de Basura Criptográfico (Scavenger):
- * Recorre periódicamente la bóveda y aplica Memory Zeroing (shredEntry) a cualquier
- * entrada que lleve más de 5 minutos sin ser visitada y no esté fijada (isPinned = false).
- */
+// Recolector de Basura Criptográfico (Scavenger):.
 export function sweepExpiredEntries() {
   const now = Date.now()
   let swept = 0
@@ -329,10 +272,7 @@ export function stopScavenger() {
 }
 startScavenger()
 
-/**
- * Purga total de la bóveda: tritura físicamente todos los registros con .fill(0),
- * limpia el Map y rota la llave criptográfica efímera.
- */
+// Purga total de la bóveda: tritura físicamente todos los registros con .fill(0),.
 export async function purgeVault() {
   for (const key of Array.from(vault.keys())) {
     shredEntry(key)
@@ -349,9 +289,7 @@ export async function purgeVault() {
   metrics.bytesZeroed = 0
 }
 
-/**
- * Retorna las métricas de memoria y seguridad sin exponer datos sensibles.
- */
+// Retorna las métricas de memoria y seguridad sin exponer datos sensibles.
 export function getVaultMetrics() {
   const entriesDetails = []
   const now = Date.now()

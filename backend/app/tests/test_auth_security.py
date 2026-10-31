@@ -13,15 +13,14 @@ from app.api.v1.endpoints.auth import (
     validar_organizacion,
 )
 from app.core.config import settings
-from app.modules.seguridad.auth_service import (
+from app.modules.security.auth_service import (
     crear_token,
     hash_password,
     verificar_password,
     verificar_token,
 )
-from app.modules.seguridad.permissions import MATRIZ_PERMISOS, tiene_permiso
-from app.modules.seguridad.roles import Rol
-
+from app.modules.security.permissions import MATRIZ_PERMISOS, tiene_permiso
+from app.modules.security.roles import Rol
 
 def test_password_is_hashed_and_verifiable():
     password = "una-clave-larga-y-segura"
@@ -30,7 +29,6 @@ def test_password_is_hashed_and_verifiable():
     assert password_hash != password
     assert verificar_password(password, password_hash)
     assert not verificar_password("otra-clave", password_hash)
-
 
 def test_access_and_refresh_tokens_include_role_and_organization(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret_key", "test-secret")
@@ -46,7 +44,6 @@ def test_access_and_refresh_tokens_include_role_and_organization(monkeypatch):
     assert claims["id_organizacion"] == "org-id"
     assert claims["typ"] == "access"
     assert claims["sid"] == "session-id"
-
 
 def test_expired_token_is_rejected_before_endpoint_access(monkeypatch):
     secret = "test-secret"
@@ -73,13 +70,11 @@ def test_expired_token_is_rejected_before_endpoint_access(monkeypatch):
 
     assert error.value.status_code == 401
 
-
 def test_permissions_match_role_responsibilities():
     assert "plantillas:gestionar" in MATRIZ_PERMISOS[Rol.MAESTRO]
     assert "seguridad:restablecer_analistas" in MATRIZ_PERMISOS[Rol.SUPERVISOR]
     assert "pqrs:aprobar" in MATRIZ_PERMISOS[Rol.ANALISTA]
     assert not tiene_permiso("SUPERVISOR", "plantillas:gestionar")
-
 
 def test_organization_scope_is_enforced():
     usuario = UsuarioActual(
@@ -98,7 +93,6 @@ def test_organization_scope_is_enforced():
 
     assert error.value.status_code == 403
 
-
 def test_password_reset_mvp_is_disabled_by_default(monkeypatch):
     monkeypatch.setattr(settings, "password_reset_mvp_enabled", False)
 
@@ -112,7 +106,6 @@ def test_password_reset_mvp_is_disabled_by_default(monkeypatch):
         )
 
     assert error.value.status_code == 503
-
 
 def test_password_reset_updates_master_and_revokes_sessions(monkeypatch):
     from contextlib import contextmanager
@@ -164,7 +157,6 @@ def test_password_reset_updates_master_and_revokes_sessions(monkeypatch):
     assert password_update["id_user"] == master_id
     assert verificar_password("nueva-clave-segura", password_update["password_hash"])
     assert any("UPDATE auth_session" in sql for sql, _ in database.statements)
-
 
 def test_password_reset_rejects_invalid_mvp_token(monkeypatch):
     monkeypatch.setattr(settings, "password_reset_mvp_enabled", True)

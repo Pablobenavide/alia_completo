@@ -14,13 +14,8 @@ MAPEO_TICKET_TYPES = {
     "SUGGESTION": "sugerencia",
 }
 
-
 async def handle_pqr_sanitized_rag(event: PQRSanitizedEvent) -> None:
-    """
-    Manejador del evento PQRSanitizedEvent en el Motor RAG.
-    Recupera el contexto normativo desde ChromaDB y genera el borrador asistido por IA.
-    Publica DraftGeneratedEvent.
-    """
+    """Manejador del evento PQRSanitizedEvent en el Motor RAG."""
     logger.info(
         f"[Motor RAG] Iniciando búsqueda y generación para PQR {event.tracking_number} (Org: {event.id_organizacion})"
     )

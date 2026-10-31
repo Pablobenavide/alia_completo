@@ -3,28 +3,31 @@ import asyncio
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.endpoints import auth
-from app.api.v1.endpoints import conocimiento
-from app.api.v1.endpoints import base_conocimiento
-from app.api.v1.endpoints import plantillas
-from app.api.v1.endpoints import usuarios
-from app.api.v1.endpoints import recepcion
-from app.api.v1.endpoints import configuracion_sla
+from app.api.v1.endpoints import knowledge
+from app.api.v1.endpoints import knowledge_base
+from app.api.v1.endpoints import templates
+from app.api.v1.endpoints import users
+from app.api.v1.endpoints import intake
+from app.api.v1.endpoints import sla_config
 from app.api.v1.endpoints import dashboard
+from app.api.v1.endpoints import organizations
 from app.core.events.setup import registrar_manejadores_eventos
 from app.core.events.outbox import run_outbox_workers
-
+from app.jobs.scheduler import run_priority_recalculation_scheduler
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     registrar_manejadores_eventos()
     stop = asyncio.Event()
     worker = asyncio.create_task(run_outbox_workers(stop))
+    scheduler_worker = asyncio.create_task(
+        run_priority_recalculation_scheduler(stop, interval_seconds=300)
+    )
     try:
         yield
     finally:
         stop.set()
-        await worker
-
+        await asyncio.gather(worker, scheduler_worker, return_exceptions=True)
 
 app = FastAPI(
     title="Asistente inteligente de respuesta de PQR",
@@ -47,14 +50,14 @@ app.add_middleware(
 )
 
 app.include_router(auth.router, prefix="/api/v1")
-app.include_router(conocimiento.router, prefix="/api/v1")
-app.include_router(base_conocimiento.router, prefix="/api/v1")
-app.include_router(plantillas.router, prefix="/api/v1")
-app.include_router(usuarios.router, prefix="/api/v1")
-app.include_router(recepcion.router, prefix="/api/v1")
-app.include_router(configuracion_sla.router, prefix="/api/v1")
+app.include_router(knowledge.router, prefix="/api/v1")
+app.include_router(knowledge_base.router, prefix="/api/v1")
+app.include_router(templates.router, prefix="/api/v1")
+app.include_router(users.router, prefix="/api/v1")
+app.include_router(intake.router, prefix="/api/v1")
+app.include_router(sla_config.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")
-
+app.include_router(organizations.router, prefix="/api/v1")
 
 @app.get("/")
 def read_root():

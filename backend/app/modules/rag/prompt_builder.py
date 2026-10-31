@@ -1,4 +1,5 @@
 from typing import Any
+from app.modules.compliance.pii_detector import sanitizar_prompt_para_llm
 
 # Plantillas de Prompt
 PROMPT_SISTEMA_TEMPLATE = """\
@@ -42,6 +43,8 @@ class PromptBuilder:
         return PROMPT_SISTEMA_TEMPLATE
 
     def construir_prompt_usuario(self, texto_pqr: str, contexto_normativo: Any) -> str:
+        # HU-19: Sanitización garantizada antes de ensamblar el prompt
+        texto_pqr_limpio = sanitizar_prompt_para_llm(texto_pqr)
 
         contexto_texto = "No se encontró contexto específico."
         if contexto_normativo and getattr(contexto_normativo, 'hay_contexto', False):
@@ -63,12 +66,12 @@ class PromptBuilder:
                         
                 contexto_texto = "\n".join(fragmentos)
         else:
-            return self.construir_prompt_sin_contexto(texto_pqr)
+            return self.construir_prompt_sin_contexto(texto_pqr_limpio)
 
         return f"""A continuación se presenta una PQR de un usuario y el contexto interno y legal aplicable recuperado de la base de conocimientos.
 
 === TEXTO DE LA PQR ===
-{texto_pqr}
+{texto_pqr_limpio}
 
 === CONTEXTO (POLÍTICAS INTERNAS Y NORMATIVA LEGAL) ===
 {contexto_texto.strip()}
@@ -89,4 +92,5 @@ Devuelve ESTRICTAMENTE un objeto JSON válido con la siguiente estructura (NO ag
 """
 
     def construir_prompt_sin_contexto(self, texto_pqr: str) -> str:
-        return PROMPT_SIN_CONTEXTO_TEMPLATE.format(texto_pqr=texto_pqr)
+        texto_pqr_limpio = sanitizar_prompt_para_llm(texto_pqr)
+        return PROMPT_SIN_CONTEXTO_TEMPLATE.format(texto_pqr=texto_pqr_limpio)

@@ -4,7 +4,6 @@ from sqlalchemy import Column, String, DateTime, Text, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
 from app.models.base import Base
 
-
 class AuditLog(Base):
     __tablename__ = "audit_log"
 

@@ -4,9 +4,9 @@ import { guardarSesion } from '../../security/tokenStorage'
 import { login } from './auth.service'
 import { playLoginExpansionTransition } from './utils/loginTransition'
 import AliaHologram from '../../components/AliaHologram/AliaHologram'
-import PanelMarca from './components/PanelMarca'
-import FormularioAcceso from './components/FormularioAcceso'
-import ModalRestablecer from './components/ModalRestablecer'
+import BrandPanel from './components/BrandPanel'
+import AccessForm from './components/AccessForm'
+import ResetPasswordModal from './components/ResetPasswordModal'
 
 export default function Login({ onLogin }) {
   const [correo, setCorreo] = useState('')
@@ -54,15 +54,15 @@ export default function Login({ onLogin }) {
       {/* Fondo interactivo holográfico continuo a pantalla completa */}
       <AliaHologram className="hidden lg:block" />
 
-      <ModalRestablecer
+      <ResetPasswordModal
         abierto={showResetModal}
         onCerrar={() => setShowResetModal(false)}
         onExito={() => setResetOk(true)}
       />
 
-      <PanelMarca />
+      <BrandPanel />
 
-      <FormularioAcceso
+      <AccessForm
         correo={correo}
         onCambiarCorreo={setCorreo}
         contrasena={contrasena}

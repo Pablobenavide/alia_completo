@@ -1,30 +1,4 @@
-"""
-Tests de Integración: Embeddings + ChromaDB + Retrieval Inteligente.
-
-Usa un cliente ChromaDB efímero (en memoria) → no requiere Docker.
-
-
-    1. test_batch_load_stores_all_chunks
-       → La carga masiva almacena TODOS los chunks sin duplicados
-
-    2. test_no_duplicates_on_reload
-       → Cargar 2 veces no duplica datos (idempotencia)
-
-    3. test_stored_objects_have_document_embedding_metadata
-       → Cada objeto tiene documento + embedding + metadatos completos
-
-    4. test_query_never_returns_other_org_data
-       → Una consulta de prueba NUNCA retorna fragmentos de otra organización
-
-    5. test_metadata_filter_reduces_results
-       → Los filtros por department_code/ticket_type reducen los chunks
-
-    6. test_combined_retrieval_returns_both_sources
-       → retrieve_combined trae chunks de ambas colecciones
-
-Ejecución:
-    python -m pytest app/tests/test_chromadb_integration.py -v
-"""
+"""Tests de Integración: Embeddings + ChromaDB + Retrieval Inteligente."""
 
 import uuid
 from pathlib import Path
@@ -32,22 +6,21 @@ from pathlib import Path
 import chromadb
 import pytest
 
-from app.modules.conocimiento.normativa.vector_store import (
+from app.modules.knowledge.regulatory.vector_store import (
     CollectionManager,
     COLLECTION_PREFIX_MARCO,
 )
-from app.modules.conocimiento.normativa.batch_loader import BatchLoader
-from app.modules.conocimiento.normativa.smart_retriever import SmartRetriever
-from app.modules.conocimiento.normativa.ingestion_service import NormativaIngestionService
-from app.modules.conocimiento.normativa.constants import REQUIRED_METADATA_FIELDS
-
+from app.modules.knowledge.regulatory.batch_loader import BatchLoader
+from app.modules.knowledge.regulatory.smart_retriever import SmartRetriever
+from app.modules.knowledge.regulatory.ingestion_service import NormativaIngestionService
+from app.modules.knowledge.regulatory.constants import REQUIRED_METADATA_FIELDS
 
 #Fixtures 
 CORPUS_DIR = (
     Path(__file__).parent.parent
     / "modules"
-    / "conocimiento"
-    / "normativa"
+    / "knowledge"
+    / "regulatory"
     / "corpus_sic"
 )
 
@@ -58,23 +31,27 @@ TEST_MARCO_ID = "test-sic-marco-normativo-pytest"
 TEST_ORG_A = "test-org-a-" + uuid.uuid4().hex[:8]
 TEST_ORG_B = "test-org-b-" + uuid.uuid4().hex[:8]
 
+@pytest.fixture(scope="module", autouse=True)
+def setup_embedding_model():
+    from llama_index.core.embeddings import MockEmbedding
+    from app.modules.rag.embeddings import set_embedding_model_override
+    set_embedding_model_override(MockEmbedding(embed_dim=384))
+    yield
+    set_embedding_model_override(None)
 
 @pytest.fixture(scope="module")
 def chroma_client():
     return chromadb.EphemeralClient()
 
-
 @pytest.fixture(scope="module")
 def collection_manager(chroma_client):
     return CollectionManager(chroma_client=chroma_client)
-
 
 @pytest.fixture(scope="module")
 def pipeline_nodes():
     service = NormativaIngestionService(corpus_dir=CORPUS_DIR)
     result = service.run_pipeline(strict_validation=True)
     return result["nodes"]
-
 
 @pytest.fixture(scope="module")
 def loaded_marco(collection_manager, pipeline_nodes):
@@ -92,12 +69,10 @@ def loaded_marco(collection_manager, pipeline_nodes):
     # Cleanup eliminar colección de test
     collection_manager.delete_marco_collection(TEST_MARCO_ID)
 
-
 @pytest.fixture(scope="module")
 def retriever(collection_manager):
     """SmartRetriever compartido."""
     return SmartRetriever(collection_manager=collection_manager)
-
 
 # TEST 1: Carga masiva sin duplicados
 
@@ -131,7 +106,6 @@ class TestBatchLoad:
         """La verificación post-carga debe pasar sin problemas."""
         assert loaded_marco["verification"]["passed"] is True
         assert len(loaded_marco["verification"]["issues"]) == 0
-
 
 # TEST 2: Integridad de los objetos almacenados
 
@@ -174,7 +148,6 @@ class TestStoredObjectIntegrity:
                 assert meta[field], (
                     f"Registro #{i} campo '{field}' vacío"
                 )
-
 
 # TEST 3: Aislamiento entre organizaciones
 
@@ -249,12 +222,10 @@ class TestOrganizationIsolation:
         sc_b = StorageContext.from_defaults(vector_store=vs_b)
         VectorStoreIndex(nodes=nodes_b, storage_context=sc_b, embed_model=embed_model)
 
-
         results_a = retriever.retrieve_from_org(
             query_text="política de garantías y reclamos",
             id_organizacion=TEST_ORG_A,
         )
-
 
         assert len(results_a) > 0, "No se encontraron resultados para Org A"
 
@@ -267,7 +238,6 @@ class TestOrganizationIsolation:
             assert r["metadata"].get("id_organizacion") != TEST_ORG_B, (
                 "FUGA: metadatos de Org B en resultados de Org A"
             )
-
 
         results_b = retriever.retrieve_from_org(
             query_text="datos confidenciales de clientes",
@@ -289,7 +259,6 @@ class TestOrganizationIsolation:
             )
         except Exception:
             pass
-
 
 # TEST 4: Búsqueda con filtros de metadatos
 

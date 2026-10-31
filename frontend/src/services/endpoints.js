@@ -1,8 +1,4 @@
-// Rutas del API REST agrupadas por recurso.
-//
-// Centralizarlas aquí evita "strings mágicos" repartidos por los servicios y
-// deja un único lugar donde revisar el contrato con el backend.
-
+// API REST endpoints grouped by resource
 export const ENDPOINTS = {
   auth: {
     login: '/auth/login',
@@ -12,43 +8,50 @@ export const ENDPOINTS = {
     resetPassword: '/auth/restablecer-contrasena',
   },
   usuarios: {
-    crear: '/usuarios',
-    analistas: '/usuarios/analistas',
-    supervisores: '/usuarios/supervisores',
-    asignarSupervisor: (id) => `/usuarios/${id}/supervisor`,
-    miEquipo: '/usuarios/mi-equipo',
-    restablecerContrasena: (id) => `/usuarios/${id}/password`,
+    crear: '/users',
+    analistas: '/users/analistas',
+    supervisores: '/users/supervisores',
+    asignarSupervisor: (id) => `/users/${id}/supervisor`,
+    miEquipo: '/users/mi-equipo',
+    restablecerContrasena: (id) => `/users/${id}/password`,
   },
   tickets: {
     listar: '/tickets',
     detalle: (id) => `/tickets/${id}`,
-    bandeja: '/recepcion/bandeja',
+    bandeja: '/intake/bandeja',
     historial: '/tickets/historial',
-    aprobar: (idResponse) => `/recepcion/respuestas/${idResponse}/aprobar`,
-    guardarEdicion: (idResponse) => `/recepcion/respuestas/${idResponse}/edicion`,
+    aprobar: (idResponse) => `/intake/respuestas/${idResponse}/aprobar`,
+    guardarEdicion: (idResponse) => `/intake/respuestas/${idResponse}/edicion`,
   },
   conocimiento: {
-    documentos: (idOrganizacion) => `/conocimiento/organizacion/${idOrganizacion}/documentos`,
-    cargar: '/conocimiento/organizacion/documento/cargar',
-    eliminar: (idOrganizacion, nombreArchivo) => `/conocimiento/organizacion/${idOrganizacion}/documento/${encodeURIComponent(nombreArchivo)}`,
-    estadisticas: (idOrganizacion) => `/conocimiento/organizacion/${idOrganizacion}/estadisticas`,
+    documentos: (idOrganization) => `/knowledge/organizacion/${idOrganization}/documentos`,
+    cargar: '/knowledge/organizacion/documento/cargar',
+    eliminar: (idOrganization, nombreArchivo) => `/knowledge/organizacion/${idOrganization}/documento/${encodeURIComponent(nombreArchivo)}`,
+    cambiarEstado: (idOrganization, nombreArchivo) => `/knowledge/organizacion/${idOrganization}/documento/${encodeURIComponent(nombreArchivo)}/estado`,
+    estadisticas: (idOrganization) => `/knowledge/organizacion/${idOrganization}/estadisticas`,
   },
   plantillas: {
-    crear: '/plantillas',
-    porOrganizacion: (idOrganizacion) => `/plantillas/organizacion/${idOrganizacion}`,
-    actualizar: (id) => `/plantillas/${id}`,
-    eliminar: (id) => `/plantillas/${id}`,
+    crear: '/templates',
+    porOrganization: (idOrganization) => `/templates/organizacion/${idOrganization}`,
+    actualizar: (id) => `/templates/${id}`,
+    eliminar: (id) => `/templates/${id}`,
   },
   rag: {
-    buscarContexto: '/base-conocimiento/buscar-contexto',
-    generarBorrador: '/base-conocimiento/generar-borrador',
+    buscarContexto: '/knowledge-base/buscar-contexto',
+    generarBorrador: '/knowledge-base/generar-borrador',
   },
   sla: {
-    configuracion: '/configuracion-sla',
-    historial: '/configuracion-sla/historial',
+    configuracion: '/sla-config',
+    historial: '/sla-config/historial',
   },
   dashboard: {
     indicadoresMaestro: '/dashboard/maestro/indicadores',
+    indicadoresSupervisor: '/dashboard/supervisor/indicadores',
+  },
+  organizaciones: {
+    me: '/organizations/me',
+    marcoRegulatorio: '/organizations/me/regulatory-framework',
+    marcoRegulatorioPorId: (id) => `/organizations/${id}/regulatory-framework`,
   },
 }
 

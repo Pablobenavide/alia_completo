@@ -17,7 +17,6 @@ ExternalSessionLocal = sessionmaker(
     bind=external_engine,
 )
 
-
 @contextmanager
 def get_external_db():
     db: Session = ExternalSessionLocal()

@@ -4,7 +4,6 @@ from sqlalchemy import Column, String, DateTime, Text, Boolean, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
 from app.models.base import Base
 
-
 class ResponseDraft(Base):
     __tablename__ = "response_draft"
 

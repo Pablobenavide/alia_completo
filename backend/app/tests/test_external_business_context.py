@@ -2,8 +2,7 @@ from datetime import date
 import uuid
 from unittest.mock import MagicMock, patch
 
-from app.modules.contexto_empresarial.service import ContextoEmpresarialService
-
+from app.modules.business_context.service import ContextoEmpresarialService
 
 def test_context_query_is_tenant_scoped_and_sanitized():
     session = MagicMock()
@@ -19,10 +18,10 @@ def test_context_query_is_tenant_scoped_and_sanitized():
     organization_id = str(uuid.uuid4())
 
     with patch(
-        "app.modules.contexto_empresarial.service.get_external_db",
+        "app.modules.business_context.service.get_external_db",
         return_value=database,
     ), patch(
-        "app.modules.contexto_empresarial.service.anonimizar_texto",
+        "app.modules.business_context.service.anonimizar_texto",
         side_effect=lambda content: content,
     ):
         result = ContextoEmpresarialService.buscar_contexto(

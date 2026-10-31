@@ -37,7 +37,7 @@ CREATE TABLE pqr_request (
     id_organizacion         UUID NOT NULL REFERENCES organizacion(id_organizacion) ON DELETE RESTRICT,
     tracking_number         TEXT NOT NULL,
     ticket_type             TEXT NOT NULL CHECK (ticket_type IN ('PETITION', 'COMPLAINT', 'CLAIM', 'SUGGESTION')),
-    priority                TEXT NOT NULL CHECK (priority IN ('HIGH', 'MEDIUM', 'LOW')),
+    priority                TEXT NOT NULL CHECK (priority IN ('URGENT', 'HIGH', 'MEDIUM', 'LOW')),
     department_code         TEXT,
     due_date                DATE,
     sanitized_text          TEXT,

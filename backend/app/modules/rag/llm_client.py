@@ -1,10 +1,9 @@
 from app.core.config import settings
 
-
 def obtener_llm():
-    provider = settings.llm_provider.lower()
+    provider = settings.llm_provider.strip().lower()
 
-    if provider == "openai":
+    if provider in ("openai", "openia"):
         from llama_index.llms.openai import OpenAI
         return OpenAI(model=settings.llm_model, api_key=settings.llm_api_key)
 

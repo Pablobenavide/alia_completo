@@ -12,12 +12,11 @@ from app.core.events.events import (
 )
 from app.core.events.event_bus import EventBus
 from app.core.events.outbox import enqueue_event
-from app.modules.recepcion.schemas import PQRCreateRequest
-from app.modules.recepcion.service import RecepcionService
-from app.modules.cumplimiento.event_handlers import handle_pqr_received_compliance
+from app.modules.intake.schemas import PQRCreateRequest
+from app.modules.intake.service import RecepcionService
+from app.modules.compliance.event_handlers import handle_pqr_received_compliance
 from app.modules.rag.event_handlers import handle_pqr_sanitized_rag
-from app.modules.persistencia.event_handlers import handle_draft_generated_persistence
-
+from app.modules.persistence.event_handlers import handle_draft_generated_persistence
 
 def test_event_bus_publishes_and_delivers_events():
     async def _test():
@@ -44,7 +43,6 @@ def test_event_bus_publishes_and_delivers_events():
 
     asyncio.run(_test())
 
-
 def test_event_bus_propagates_handler_errors_for_durable_retry():
     async def _test():
         bus = EventBus()
@@ -57,7 +55,6 @@ def test_event_bus_propagates_handler_errors_for_durable_retry():
             await bus.publish_now(PQRReceivedEvent())
 
     asyncio.run(_test())
-
 
 def test_outbox_serializes_domain_event_for_durable_processing():
     event = PQRReceivedEvent(
@@ -75,7 +72,6 @@ def test_outbox_serializes_domain_event_for_durable_processing():
     assert params["event_type"] == "PQRReceivedEvent"
     assert json.loads(params["payload"])["raw_text"] == event.raw_text
 
-
 def test_compliance_handler_masks_pii_and_publishes_sanitized():
     async def _test():
         event = PQRReceivedEvent(
@@ -88,9 +84,9 @@ def test_compliance_handler_masks_pii_and_publishes_sanitized():
             raw_text="Mi cédula es 1020304050 y mi nombre es Carlos Pérez",
         )
 
-        with patch("app.modules.cumplimiento.event_handlers.get_db") as mock_db, \
-             patch("app.modules.cumplimiento.event_handlers.PersistenciaService.obtener_respuesta_existente", return_value=None), \
-             patch("app.modules.cumplimiento.event_handlers.get_event_bus") as mock_bus_getter:
+        with patch("app.modules.compliance.event_handlers.get_db") as mock_db, \
+             patch("app.modules.compliance.event_handlers.PersistenciaService.obtener_respuesta_existente", return_value=None), \
+             patch("app.modules.compliance.event_handlers.get_event_bus") as mock_bus_getter:
 
             mock_db_session = MagicMock()
             mock_db.return_value.__enter__.return_value = mock_db_session
@@ -111,7 +107,6 @@ def test_compliance_handler_masks_pii_and_publishes_sanitized():
             assert "<CEDULA_COLOMBIANA>" in published_event.sanitized_text or "1020304050" not in published_event.sanitized_text
 
     asyncio.run(_test())
-
 
 def test_rag_handler_generates_draft_and_publishes_draft_event():
     async def _test():
@@ -157,7 +152,6 @@ def test_rag_handler_generates_draft_and_publishes_draft_event():
 
     asyncio.run(_test())
 
-
 def test_persistence_handler_saves_draft_and_assigns_analyst():
     async def _test():
         event = DraftGeneratedEvent(
@@ -178,10 +172,10 @@ def test_persistence_handler_saves_draft_and_assigns_analyst():
             "email": "ana@empresa.com",
         }
 
-        with patch("app.modules.persistencia.event_handlers.AsignacionService.obtener_siguiente_analista", return_value=mock_analista), \
-             patch("app.modules.persistencia.event_handlers.PersistenciaService.obtener_respuesta_existente", return_value=None), \
-             patch("app.modules.persistencia.event_handlers.PersistenciaService.guardar_borrador_y_metricas", return_value="mock-response-id"), \
-             patch("app.modules.persistencia.event_handlers.get_event_bus") as mock_bus_getter:
+        with patch("app.modules.persistence.event_handlers.AsignacionService.obtener_siguiente_analista", return_value=mock_analista), \
+             patch("app.modules.persistence.event_handlers.PersistenciaService.obtener_respuesta_existente", return_value=None), \
+             patch("app.modules.persistence.event_handlers.PersistenciaService.guardar_borrador_y_metricas", return_value="mock-response-id"), \
+             patch("app.modules.persistence.event_handlers.get_event_bus") as mock_bus_getter:
 
             mock_bus = MagicMock()
             mock_bus.publish_now = AsyncMock()
@@ -197,7 +191,6 @@ def test_persistence_handler_saves_draft_and_assigns_analyst():
 
     asyncio.run(_test())
 
-
 def test_recepcion_service_radica_pqr():
     solicitud = PQRCreateRequest(
         ticket_type="CLAIM",
@@ -209,8 +202,8 @@ def test_recepcion_service_radica_pqr():
     )
     id_org = str(uuid.uuid4())
 
-    with patch("app.modules.recepcion.service.get_db") as mock_db, \
-         patch("app.modules.recepcion.service.enqueue_event") as mock_enqueue:
+    with patch("app.modules.intake.service.get_db") as mock_db, \
+         patch("app.modules.intake.service.enqueue_event") as mock_enqueue:
 
         mock_session = MagicMock()
         mock_db.return_value.__enter__.return_value = mock_session
@@ -226,7 +219,6 @@ def test_recepcion_service_radica_pqr():
         assert mock_session.execute.called
         mock_enqueue.assert_called_once()
         assert mock_enqueue.call_args.args[1].raw_text == solicitud.text
-
 
 def test_guardar_edicion_registra_texto_y_autor_en_transaccion():
     id_user = str(uuid.uuid4())
@@ -250,7 +242,7 @@ def test_guardar_edicion_registra_texto_y_autor_en_transaccion():
         "role": "ANALISTA",
     }
 
-    with patch("app.modules.recepcion.service.get_db", return_value=database):
+    with patch("app.modules.intake.service.get_db", return_value=database):
         result = RecepcionService.guardar_edicion(
             id_response="response-1",
             texto="Respuesta revisada",
@@ -261,7 +253,6 @@ def test_guardar_edicion_registra_texto_y_autor_en_transaccion():
     assert result.was_modified is True
     assert session.execute.call_count == 4
     assert session.execute.call_args_list[-1].args[1]["performed_by"] == id_user
-
 
 def test_analista_no_puede_editar_respuesta_de_otro_analista():
     session = MagicMock()
@@ -278,7 +269,7 @@ def test_analista_no_puede_editar_respuesta_de_otro_analista():
     database = MagicMock()
     database.__enter__.return_value = session
 
-    with patch("app.modules.recepcion.service.get_db", return_value=database):
+    with patch("app.modules.intake.service.get_db", return_value=database):
         result = RecepcionService.guardar_edicion(
             id_response="response-1",
             texto="Texto no autorizado",
@@ -291,7 +282,6 @@ def test_analista_no_puede_editar_respuesta_de_otro_analista():
 
     assert result is None
     assert session.execute.call_count == 1
-
 
 def test_historial_solo_retorna_eventos_del_tenant_y_caso_asignado():
     id_user = str(uuid.uuid4())
@@ -310,7 +300,7 @@ def test_historial_solo_retorna_eventos_del_tenant_y_caso_asignado():
     database = MagicMock()
     database.__enter__.return_value = session
 
-    with patch("app.modules.recepcion.service.get_db", return_value=database):
+    with patch("app.modules.intake.service.get_db", return_value=database):
         historial = RecepcionService.consultar_historial(
             tracking_number="PET-20261014-ABC123",
             usuario={

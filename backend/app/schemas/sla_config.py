@@ -3,7 +3,6 @@ from typing import Dict, List, Optional
 from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
-
 SUGERENCIAS_LEY_1755: Dict[str, dict] = {
     "peticion": {
         "label": "Petición general",
@@ -49,7 +48,6 @@ SUGERENCIAS_LEY_1755: Dict[str, dict] = {
     },
 }
 
-
 def normalizar_ticket_type(tipo: str) -> str:
     cleaned = (tipo or "").strip().lower()
     for canonical_key, info in SUGERENCIAS_LEY_1755.items():
@@ -59,7 +57,6 @@ def normalizar_ticket_type(tipo: str) -> str:
             if cleaned == alias.lower():
                 return canonical_key
     return cleaned
-
 
 class SLAParamItem(BaseModel):
     ticket_type: str
@@ -71,7 +68,6 @@ class SLAParamItem(BaseModel):
     updated_at: Optional[datetime] = None
     actualizado_por: Optional[str] = None
 
-
 class SLAParamInput(BaseModel):
     ticket_type: str
     dias_limite: int = Field(..., gt=0, description="Días hábiles máximos (debe ser un entero positivo)")
@@ -82,10 +78,8 @@ class SLAParamInput(BaseModel):
             raise ValueError("El plazo debe ser un número entero positivo de días hábiles.")
         return v
 
-
 class SLAUpdateRequest(BaseModel):
     parametros: List[SLAParamInput] = Field(..., min_length=1, description="Lista de parámetros de términos de SLA")
-
 
 class SLAHistoryItem(BaseModel):
     id_historial: UUID

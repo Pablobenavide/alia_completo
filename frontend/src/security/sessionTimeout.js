@@ -7,10 +7,7 @@
 
 export const MINUTOS_INACTIVIDAD = 30
 
-/**
- * Programa el cierre de sesión tras `minutos` sin actividad.
- * @returns {() => void} función para cancelar el temporizador.
- */
+// Programa el cierre de sesión tras `minutos` sin actividad.
 export function programarCierrePorInactividad(onExpirar, minutos = MINUTOS_INACTIVIDAD) {
   let temporizador = setTimeout(onExpirar, minutos * 60 * 1000)
 

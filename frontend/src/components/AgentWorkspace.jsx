@@ -1,7 +1,4 @@
-/**
- * @file AgentWorkspace.jsx
- * @description Consola de Demostración y Validación Arquitectónica de Caché Privado Cifrado en RAM.
- */
+// Consola de Demostración y Validación Arquitectónica de Caché Privado Cifrado en RAM.
 
 import { useState, useEffect } from 'react'
 import { useActivePQR, useApproveAndAssignNextPQR } from '../hooks/usePQRs'

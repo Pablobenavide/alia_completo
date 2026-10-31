@@ -1,7 +1,4 @@
-/**
- * Generadores matemáticos, sprites y muestreo de texturas volumétricas
- * para la animación holográfica de ALIA.
- */
+// Generadores matemáticos, sprites y muestreo de texturas volumétricas.
 
 export const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
 

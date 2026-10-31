@@ -17,10 +17,11 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MARCO_NORMATIVO = "sic-marco-normativo-colombia-v1"
 
-
 def _obtener_plantilla_respuesta(id_organizacion: str, decision: str) -> Optional[str]:
+    if not id_organizacion or not str(id_organizacion).strip():
+        raise ValueError("El parámetro 'id_organizacion' es obligatorio para obtener la plantilla de respuesta.")
     from app.db.postgres import get_db
-    from app.models.plantilla_respuesta import PlantillaRespuesta
+    from app.models.response_template import PlantillaRespuesta
 
     with get_db() as db:
         plantilla = db.query(PlantillaRespuesta).filter(
@@ -29,7 +30,6 @@ def _obtener_plantilla_respuesta(id_organizacion: str, decision: str) -> Optiona
             PlantillaRespuesta.activa.is_(True),
         ).first()
         return plantilla.contenido if plantilla else None
-
 
 def _parsear_respuesta_llm(respuesta: str) -> tuple[dict, str]:
     respuesta_json = re.sub(
@@ -61,7 +61,6 @@ def _parsear_respuesta_llm(respuesta: str) -> tuple[dict, str]:
         raise ValueError(f"Decisión de LLM no válida: {decision!r}.")
     return datos, decision
 
-
 @dataclass
 class ResultadoBorradorPQR:
     borrador: str
@@ -70,7 +69,6 @@ class ResultadoBorradorPQR:
     advertencias: list[str] = field(default_factory=list)
     tokens_estimados: dict = field(default_factory=dict)
     metadata_generacion: dict = field(default_factory=dict)
-
 
 class RAGOrchestrationService:
 
@@ -95,6 +93,8 @@ class RAGOrchestrationService:
         external_reference: Optional[str] = None,
         tracking_number: Optional[str] = None,
     ) -> ResultadoBorradorPQR:
+        if not id_organizacion or not str(id_organizacion).strip():
+            raise ValueError("El parámetro 'id_organizacion' es obligatorio para generar el borrador.")
         advertencias: list[str] = []
 
         contexto = await asyncio.to_thread(
@@ -120,6 +120,10 @@ class RAGOrchestrationService:
             )
         else:
             prompt_usuario = self.prompt_builder.construir_prompt_sin_contexto(texto_pqr)
+
+        # HU-19 / Ley 1581: Garantizar que NINGÚN prompt contenga datos personales o sensibles
+        from app.modules.compliance.pii_detector import sanitizar_prompt_para_llm
+        prompt_usuario = sanitizar_prompt_para_llm(prompt_usuario)
 
         tokens_entrada = self._estimar_tokens(prompt_sistema, prompt_usuario)
 
@@ -254,6 +258,8 @@ class RAGOrchestrationService:
         external_reference: Optional[str] = None,
         tracking_number: Optional[str] = None,
     ) -> ContextoNormativo:
+        if not id_organizacion or not str(id_organizacion).strip():
+            raise ValueError("El parámetro 'id_organizacion' es obligatorio para buscar contexto.")
         
         logger.info(
             f"Buscando contexto para PQR → org={id_organizacion}, área={area}"

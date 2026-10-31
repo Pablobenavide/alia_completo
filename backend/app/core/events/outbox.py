@@ -14,7 +14,6 @@ from app.db.postgres import get_db
 
 logger = logging.getLogger(__name__)
 
-
 def enqueue_event(db: Any, event: BaseEvent) -> None:
     """Guarda un evento en la misma transacción que su agregado de negocio."""
     payload = json.dumps(asdict(event), default=_json_default)
@@ -33,12 +32,10 @@ def enqueue_event(db: Any, event: BaseEvent) -> None:
         },
     )
 
-
 def _json_default(value: Any) -> str:
     if isinstance(value, datetime):
         return value.isoformat()
     raise TypeError(f"Tipo no serializable en evento: {type(value).__name__}")
-
 
 def _claim_event() -> dict[str, Any] | None:
     with get_db() as db:
@@ -88,7 +85,6 @@ def _claim_event() -> dict[str, Any] | None:
             ).mappings().first()
             return dict(row) if row else None
 
-
 def _refresh_lease(event_id: str) -> None:
     with get_db() as db:
         db.execute(
@@ -102,7 +98,6 @@ def _refresh_lease(event_id: str) -> None:
             {"event_id": event_id},
         )
         db.commit()
-
 
 def _mark_completed(event_id: str) -> None:
     with get_db() as db:
@@ -120,7 +115,6 @@ def _mark_completed(event_id: str) -> None:
             {"event_id": event_id},
         )
         db.commit()
-
 
 def _mark_failed(event_id: str, attempts: int, error: Exception) -> None:
     terminal = attempts >= settings.event_worker_max_attempts
@@ -145,7 +139,6 @@ def _mark_failed(event_id: str, attempts: int, error: Exception) -> None:
             },
         )
         db.commit()
-
 
 async def _process_event(row: dict[str, Any]) -> None:
     event_id = str(row["event_id"])
@@ -172,12 +165,10 @@ async def _process_event(row: dict[str, Any]) -> None:
         heartbeat.cancel()
         await asyncio.gather(heartbeat, return_exceptions=True)
 
-
 async def _maintain_lease(event_id: str) -> None:
     while True:
         await asyncio.sleep(30)
         await asyncio.to_thread(_refresh_lease, event_id)
-
 
 async def _worker(stop: asyncio.Event, worker_id: int) -> None:
     while not stop.is_set():
@@ -197,7 +188,6 @@ async def _worker(stop: asyncio.Event, worker_id: int) -> None:
             )
         except asyncio.TimeoutError:
             pass
-
 
 async def run_outbox_workers(stop: asyncio.Event) -> None:
     """Consume la cola persistente con concurrencia limitada por configuración."""

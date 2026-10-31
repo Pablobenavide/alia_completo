@@ -1,17 +1,4 @@
-"""
-Tests del Motor RAG — Retriever + Service + Prompt Builder
-
-Verifica:
-    1. Aislamiento por organización (filtro duro)
-    2. Filtros por área y tipo de solicitud
-    3. Manejo de "sin resultados relevantes"
-    4. Construcción de prompts con y sin contexto
-    5. Top-k combinado normativo + interno
-    6. Validación de id_organizacion obligatorio
-
-Ejecución:
-    python -m pytest app/tests/test_rag_engine.py -v
-"""
+"""Tests del Motor RAG — Retriever + Service + Prompt Builder."""
 
 import json
 import pytest
@@ -27,7 +14,7 @@ from app.modules.rag.retriever import (
 )
 from app.modules.rag.prompt_builder import PromptBuilder
 from app.modules.rag.service import _parsear_respuesta_llm
-from app.modules.contexto_empresarial.service import ContextoEmpresarialService
+from app.modules.business_context.service import ContextoEmpresarialService
 
 # Fixtures
 
@@ -38,7 +25,6 @@ def mock_external_business_context(monkeypatch):
         "buscar_contexto",
         lambda **_kwargs: [],
     )
-
 
 @pytest.fixture
 def mock_smart_retriever():
@@ -98,12 +84,10 @@ def mock_smart_retriever():
 
     return mock
 
-
 @pytest.fixture
 def retriever(mock_smart_retriever):
     """RAGContextRetriever con SmartRetriever mockeado."""
     return RAGContextRetriever(smart_retriever=mock_smart_retriever)
-
 
 @pytest.fixture
 def prompt_builder():
@@ -135,7 +119,6 @@ class TestOrganizacionObligatoria:
                 query="consulta de prueba",
                 id_organizacion="   ",
             )
-
 
 class TestRespuestaJsonLlM:
     def test_acepta_json_estructurado_en_bloque_de_codigo(self):
@@ -282,7 +265,6 @@ class TestFiltros:
         call_kwargs = mock_smart_retriever.retrieve_combined.call_args
         assert call_kwargs.kwargs.get("id_organizacion") == "org-especifica-123"
 
-
 # Test 4: Sin resultados relevantes
 
 class TestSinResultados:
@@ -348,7 +330,6 @@ class TestSinResultados:
         # El chunk con score 0.1 debe haberse filtrado
         assert resultado.hay_contexto is False
 
-
 # Test 5: Texto de contexto combinado
 
 class TestTextoContextoCombinado:
@@ -380,7 +361,6 @@ class TestTextoContextoCombinado:
         )
 
         assert contexto.texto_contexto_combinado == "No hay info disponible."
-
 
 # Test 6: Prompt Builder
 

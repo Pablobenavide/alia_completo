@@ -2,21 +2,21 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 
 import Layout from '../components/Layout/Layout'
 import AgentWorkspace from '../components/AgentWorkspace'
-import DashboardAdmin from '../modules/dashboard-admin/DashboardAdmin'
-import DashboardSupervisor from '../modules/dashboard-supervisor/DashboardSupervisor'
-import MiEquipo from '../modules/dashboard-supervisor/MiEquipo'
-import BandejaRevision from '../modules/dashboard-analista/BandejaRevision'
-import AnalistaHistorial from '../modules/busqueda/TrazabilidadCompleta/AnalistaHistorial'
-import AnalisisReclamaciones from '../modules/dashboard-supervisor/AnalisisReclamaciones'
-import MarcoRegulatorio from '../modules/configuracion-sla/MarcoRegulatorio'
-import BuscarTicket from '../modules/busqueda/BuscadorTicket/BuscarTicket'
-import GestionUsuarios from '../modules/gestion-usuarios/GestionUsuarios'
-import BaseConocimiento from '../modules/base-conocimiento/BaseConocimiento'
-import PlantillasRespuesta from '../modules/plantillas/PlantillasRespuesta'
-import Organizacion from '../modules/configuracion-sla/Organizacion'
-import AuditoriaIA from '../modules/auditoria-ia/AuditoriaIA'
-import Permisos from '../modules/permisos/Permisos'
-import BitacoraSeguridad from '../modules/seguridad/BitacoraSeguridad'
+import AdminDashboard from '../modules/admin-dashboard/AdminDashboard'
+import SupervisorDashboard from '../modules/supervisor-dashboard/SupervisorDashboard'
+import MyTeam from '../modules/supervisor-dashboard/MyTeam'
+import ReviewInbox from '../modules/analyst-dashboard/ReviewInbox'
+import AnalystHistory from '../modules/search/FullTraceability/AnalystHistory'
+import ClaimsAnalysis from '../modules/supervisor-dashboard/ClaimsAnalysis'
+import RegulatoryFramework from '../modules/sla-config/RegulatoryFramework'
+import SearchTicket from '../modules/search/TicketSearch/SearchTicket'
+import UserManagement from '../modules/user-management/UserManagement'
+import KnowledgeBase from '../modules/knowledge-base/KnowledgeBase'
+import ResponseTemplates from '../modules/templates/ResponseTemplates'
+import Organization from '../modules/sla-config/Organization'
+import AIAudit from '../modules/ai-audit/AIAudit'
+import Permissions from '../modules/permissions/Permissions'
+import SecurityLog from '../modules/security-log/SecurityLog'
 import PublicForm from '../modules/public-form/PublicForm'
 import Login from '../modules/auth/Login'
 import { limpiarSesion } from '../security/tokenStorage'
@@ -53,25 +53,25 @@ export default function AppRouter({ user, setUser }) {
           <Route path="/" element={<Layout user={user} onLogout={handleLogout} />}>
             <Route index element={<Navigate to={getDefaultRoute()} replace />} />
 
-            <Route path="summary" element={proteger('/summary', <DashboardAdmin user={user} />)} />
-            <Route path="dashboard" element={proteger('/dashboard', <DashboardSupervisor user={user} />)} />
+            <Route path="summary" element={proteger('/summary', <AdminDashboard user={user} />)} />
+            <Route path="dashboard" element={proteger('/dashboard', <SupervisorDashboard user={user} />)} />
 
-            <Route path="bandeja" element={proteger('/bandeja', <BandejaRevision />)} />
+            <Route path="bandeja" element={proteger('/bandeja', <ReviewInbox />)} />
             <Route path="workspace" element={proteger('/bandeja', <AgentWorkspace />)} />
-            <Route path="analisis" element={proteger('/analisis', <AnalisisReclamaciones />)} />
-            <Route path="equipo" element={proteger('/equipo', <MiEquipo />)} />
-            <Route path="historial" element={proteger('/historial', <AnalistaHistorial user={user} />)} />
-            <Route path="marco-regulatorio" element={proteger('/marco-regulatorio', <MarcoRegulatorio />)} />
+            <Route path="analisis" element={proteger('/analisis', <ClaimsAnalysis />)} />
+            <Route path="equipo" element={proteger('/team', <MyTeam />)} />
+            <Route path="historial" element={proteger('/historial', <AnalystHistory user={user} />)} />
+            <Route path="marco-regulatorio" element={proteger('/regulatory-framework', <RegulatoryFramework />)} />
 
-            <Route path="tickets" element={proteger('/tickets', <BuscarTicket />)} />
-            <Route path="usuarios" element={proteger('/usuarios', <GestionUsuarios />)} />
-            <Route path="conocimiento" element={proteger('/conocimiento', <BaseConocimiento user={user} />)} />
-            <Route path="plantillas" element={proteger('/plantillas', <PlantillasRespuesta user={user} />)} />
-            <Route path="organizacion" element={proteger('/organizacion', <Organizacion user={user} />)} />
+            <Route path="tickets" element={proteger('/tickets', <SearchTicket />)} />
+            <Route path="usuarios" element={proteger('/usuarios', <UserManagement />)} />
+            <Route path="conocimiento" element={proteger('/conocimiento', <KnowledgeBase user={user} />)} />
+            <Route path="plantillas" element={proteger('/plantillas', <ResponseTemplates user={user} />)} />
+            <Route path="organizacion" element={proteger('/organizacion', <Organization user={user} />)} />
 
-            <Route path="auditoria" element={proteger('/auditoria', <AuditoriaIA />)} />
-            <Route path="permisos" element={proteger('/permisos', <Permisos />)} />
-            <Route path="seguridad" element={proteger('/seguridad', <BitacoraSeguridad />)} />
+            <Route path="auditoria" element={proteger('/auditoria', <AIAudit />)} />
+            <Route path="permisos" element={proteger('/permisos', <Permissions />)} />
+            <Route path="seguridad" element={proteger('/seguridad', <SecurityLog />)} />
 
             {/* Catch all for authenticated users */}
             <Route path="*" element={<Navigate to={getDefaultRoute()} replace />} />

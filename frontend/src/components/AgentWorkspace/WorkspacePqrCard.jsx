@@ -105,7 +105,7 @@ export default function WorkspacePqrCard({
             <span className="text-xs px-2 py-0.5 rounded font-bold bg-amber-50 text-amber-700">
               {activePqr.tipo}
             </span>
-            <span className="text-xs px-2 py-0.5 rounded font-bold bg-rose-50 text-rose-700">
+            <span className={`text-xs px-2 py-0.5 rounded font-bold ${activePqr.prioridad === 'Urgente' || activePqr.prioridad === 'URGENT' ? 'bg-danger text-white animate-pulse' : 'bg-rose-50 text-rose-700'}`}>
               Prioridad {activePqr.prioridad}
             </span>
           </div>

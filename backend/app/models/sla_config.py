@@ -4,7 +4,6 @@ from sqlalchemy import Column, Integer, DateTime, Text, ForeignKey, UniqueConstr
 from sqlalchemy.dialects.postgresql import UUID
 from app.models.base import Base
 
-
 class SLAConfig(Base):
     __tablename__ = "sla_config"
 
@@ -37,7 +36,6 @@ class SLAConfig(Base):
             name="uq_sla_por_tipo_y_organizacion",
         ),
     )
-
 
 class SLAConfigHistory(Base):
     __tablename__ = "sla_config_history"

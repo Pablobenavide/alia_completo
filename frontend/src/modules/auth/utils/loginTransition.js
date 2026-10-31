@@ -1,9 +1,4 @@
-/**
- * Efecto cinematográfico de ALIA:
- * Expande un punto de luz blanca ultra-rápido desde el punto exacto de clic del ratón
- * (o desde el centro del botón de acceso si fue activado con la tecla Enter),
- * desvaneciendo la interfaz de login antes de dar ingreso a la aplicación.
- */
+// Efecto cinematográfico de ALIA:.
 export function playLoginExpansionTransition(coords = {}) {
   return new Promise((resolve) => {
     // Si el usuario prefiere movimiento reducido, transición ultra-breve

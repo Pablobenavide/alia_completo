@@ -3,7 +3,6 @@ from sqlalchemy import Column, Integer, Text, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
 from app.models.base import Base
 
-
 class LLMUsageMetrics(Base):
     __tablename__ = "llm_usage_metrics"
 

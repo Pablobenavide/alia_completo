@@ -21,7 +21,7 @@ export default function Sidebar({ isOpen, user, onLogout }) {
       { name: 'Dashboard', path: '/dashboard', icon: FiPieChart },
       { name: 'Análisis de tickets', path: '/analisis', icon: FiBarChart2 },
       { name: 'Buscar ticket', path: '/tickets', icon: FiSearch },
-      { name: 'Mi equipo', path: '/equipo', icon: FiUsers }
+      { name: 'Mi equipo', path: '/team', icon: FiUsers }
     )
   } else {
     // Analista

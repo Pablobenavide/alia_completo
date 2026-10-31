@@ -5,7 +5,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 ENV_FILE = BASE_DIR / ".env"
 
-
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE) if ENV_FILE.exists() else ".env",
@@ -51,6 +50,5 @@ class Settings(BaseSettings):
     @property
     def external_data_url(self) -> str:
         return self.external_data_database_url or self.database_url
-
 
 settings = Settings()

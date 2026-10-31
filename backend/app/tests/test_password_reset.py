@@ -4,9 +4,8 @@ from uuid import UUID
 import pytest
 from fastapi import HTTPException
 
-from app.api.v1.endpoints import auth, usuarios
+from app.api.v1.endpoints import auth, users
 from app.core.config import settings
-
 
 ID_MAESTRO = UUID("00000000-0000-0000-0000-000000000001")
 ID_OTRO_MAESTRO = UUID("00000000-0000-0000-0000-000000000002")
@@ -16,7 +15,6 @@ ID_SUPERVISOR_1 = UUID("00000000-0000-0000-0000-000000000101")
 ID_SUPERVISOR_2 = UUID("00000000-0000-0000-0000-000000000102")
 ID_ANALISTA_ASIGNADO = UUID("00000000-0000-0000-0000-000000000201")
 ID_ANALISTA_NO_ASIGNADO = UUID("00000000-0000-0000-0000-000000000202")
-
 
 class Resultado:
     def __init__(self, row=None, rows=None):
@@ -31,7 +29,6 @@ class Resultado:
 
     def all(self):
         return self.rows
-
 
 class FakeDB:
     def __init__(self, target_user=None, history_rows=None):
@@ -52,11 +49,9 @@ class FakeDB:
     def commit(self):
         self.committed = True
 
-
 @contextmanager
 def db_context(db):
     yield db
-
 
 def usuario_context(user_id, role, org_id=ID_ORGANIZACION):
     return {
@@ -65,7 +60,6 @@ def usuario_context(user_id, role, org_id=ID_ORGANIZACION):
         "id_organizacion": org_id,
         "activo": True,
     }
-
 
 def test_supervisor_restablece_contrasena_analista_asignado(monkeypatch):
     db = FakeDB(
@@ -77,12 +71,12 @@ def test_supervisor_restablece_contrasena_analista_asignado(monkeypatch):
             "id_organizacion": ID_ORGANIZACION,
         }
     )
-    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(db))
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db))
 
     operador = usuario_context(ID_SUPERVISOR_1, "SUPERVISOR")
-    res = usuarios.restablecer_contrasena_usuario(
+    res = users.restablecer_contrasena_usuario(
         ID_ANALISTA_ASIGNADO,
-        usuarios.RestablecerContrasenaUsuario(new_password="newsecret123"),
+        users.RestablecerContrasenaUsuario(new_password="newsecret123"),
         operador,
     )
 
@@ -99,7 +93,6 @@ def test_supervisor_restablece_contrasena_analista_asignado(monkeypatch):
     assert insert_hist["id_usuario"] == ID_ANALISTA_ASIGNADO
     assert insert_hist["restablecido_por"] == ID_SUPERVISOR_1
 
-
 def test_supervisor_no_puede_restablecer_analista_no_asignado(monkeypatch):
     db = FakeDB(
         target_user={
@@ -110,19 +103,18 @@ def test_supervisor_no_puede_restablecer_analista_no_asignado(monkeypatch):
             "id_organizacion": ID_ORGANIZACION,
         }
     )
-    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(db))
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db))
 
     operador = usuario_context(ID_SUPERVISOR_1, "SUPERVISOR")
     with pytest.raises(HTTPException) as exc_info:
-        usuarios.restablecer_contrasena_usuario(
+        users.restablecer_contrasena_usuario(
             ID_ANALISTA_NO_ASIGNADO,
-            usuarios.RestablecerContrasenaUsuario(new_password="newsecret123"),
+            users.RestablecerContrasenaUsuario(new_password="newsecret123"),
             operador,
         )
 
     assert exc_info.value.status_code == 403
     assert "Solo puede restablecer la contraseña de los analistas que tiene asignados" in exc_info.value.detail
-
 
 def test_supervisor_no_puede_restablecer_otro_supervisor_o_maestro(monkeypatch):
     # Intentar restablecer a otro supervisor
@@ -135,13 +127,13 @@ def test_supervisor_no_puede_restablecer_otro_supervisor_o_maestro(monkeypatch):
             "id_organizacion": ID_ORGANIZACION,
         }
     )
-    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(db_otro_sup))
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db_otro_sup))
 
     operador = usuario_context(ID_SUPERVISOR_1, "SUPERVISOR")
     with pytest.raises(HTTPException) as exc_info:
-        usuarios.restablecer_contrasena_usuario(
+        users.restablecer_contrasena_usuario(
             ID_SUPERVISOR_2,
-            usuarios.RestablecerContrasenaUsuario(new_password="newsecret123"),
+            users.RestablecerContrasenaUsuario(new_password="newsecret123"),
             operador,
         )
     assert exc_info.value.status_code == 403
@@ -157,15 +149,14 @@ def test_supervisor_no_puede_restablecer_otro_supervisor_o_maestro(monkeypatch):
             "id_organizacion": ID_ORGANIZACION,
         }
     )
-    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(db_maestro))
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db_maestro))
     with pytest.raises(HTTPException) as exc_info_m:
-        usuarios.restablecer_contrasena_usuario(
+        users.restablecer_contrasena_usuario(
             ID_MAESTRO,
-            usuarios.RestablecerContrasenaUsuario(new_password="newsecret123"),
+            users.RestablecerContrasenaUsuario(new_password="newsecret123"),
             operador,
         )
     assert exc_info_m.value.status_code == 403
-
 
 def test_maestro_puede_restablecer_supervisor_y_analista(monkeypatch):
     # Maestro restablece supervisor
@@ -178,12 +169,12 @@ def test_maestro_puede_restablecer_supervisor_y_analista(monkeypatch):
             "id_organizacion": ID_ORGANIZACION,
         }
     )
-    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(db_sup))
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db_sup))
 
     maestro_op = usuario_context(ID_MAESTRO, "MAESTRO")
-    res_sup = usuarios.restablecer_contrasena_usuario(
+    res_sup = users.restablecer_contrasena_usuario(
         ID_SUPERVISOR_1,
-        usuarios.RestablecerContrasenaUsuario(new_password="newsecret123"),
+        users.RestablecerContrasenaUsuario(new_password="newsecret123"),
         maestro_op,
     )
     assert res_sup["id_usuario"] == str(ID_SUPERVISOR_1)
@@ -201,14 +192,13 @@ def test_maestro_puede_restablecer_supervisor_y_analista(monkeypatch):
             "id_organizacion": ID_ORGANIZACION,
         }
     )
-    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(db_ana))
-    res_ana = usuarios.restablecer_contrasena_usuario(
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db_ana))
+    res_ana = users.restablecer_contrasena_usuario(
         ID_ANALISTA_ASIGNADO,
-        usuarios.RestablecerContrasenaUsuario(new_password="newsecret123"),
+        users.RestablecerContrasenaUsuario(new_password="newsecret123"),
         maestro_op,
     )
     assert res_ana["id_usuario"] == str(ID_ANALISTA_ASIGNADO)
-
 
 def test_maestro_no_puede_restablecer_otro_maestro(monkeypatch):
     db = FakeDB(
@@ -220,44 +210,41 @@ def test_maestro_no_puede_restablecer_otro_maestro(monkeypatch):
             "id_organizacion": ID_ORGANIZACION,
         }
     )
-    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(db))
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db))
 
     maestro_op = usuario_context(ID_MAESTRO, "MAESTRO")
     with pytest.raises(HTTPException) as exc_info:
-        usuarios.restablecer_contrasena_usuario(
+        users.restablecer_contrasena_usuario(
             ID_OTRO_MAESTRO,
-            usuarios.RestablecerContrasenaUsuario(new_password="newsecret123"),
+            users.RestablecerContrasenaUsuario(new_password="newsecret123"),
             maestro_op,
         )
     assert exc_info.value.status_code == 403
     assert "no puede restablecer la contraseña de otro maestro" in exc_info.value.detail
 
-
 def test_analista_no_puede_restablecer_a_nadie():
     analista_op = usuario_context(ID_ANALISTA_ASIGNADO, "ANALISTA")
     with pytest.raises(HTTPException) as exc_info:
-        usuarios.restablecer_contrasena_usuario(
+        users.restablecer_contrasena_usuario(
             ID_ANALISTA_NO_ASIGNADO,
-            usuarios.RestablecerContrasenaUsuario(new_password="newsecret123"),
+            users.RestablecerContrasenaUsuario(new_password="newsecret123"),
             analista_op,
         )
     assert exc_info.value.status_code == 403
     assert "No tiene permisos" in exc_info.value.detail
 
-
 def test_no_se_puede_restablecer_usuario_otra_organizacion_o_inexistente(monkeypatch):
     db = FakeDB(target_user=None)  # No encontrado en la misma org
-    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(db))
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db))
 
     maestro_op = usuario_context(ID_MAESTRO, "MAESTRO")
     with pytest.raises(HTTPException) as exc_info:
-        usuarios.restablecer_contrasena_usuario(
+        users.restablecer_contrasena_usuario(
             UUID("00000000-0000-0000-0000-999999999999"),
-            usuarios.RestablecerContrasenaUsuario(new_password="newsecret123"),
+            users.RestablecerContrasenaUsuario(new_password="newsecret123"),
             maestro_op,
         )
     assert exc_info.value.status_code == 404
-
 
 def test_no_se_puede_restablecer_usuario_inactivo(monkeypatch):
     db = FakeDB(
@@ -269,18 +256,17 @@ def test_no_se_puede_restablecer_usuario_inactivo(monkeypatch):
             "id_organizacion": ID_ORGANIZACION,
         }
     )
-    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(db))
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db))
 
     maestro_op = usuario_context(ID_MAESTRO, "MAESTRO")
     with pytest.raises(HTTPException) as exc_info:
-        usuarios.restablecer_contrasena_usuario(
+        users.restablecer_contrasena_usuario(
             ID_ANALISTA_ASIGNADO,
-            usuarios.RestablecerContrasenaUsuario(new_password="newsecret123"),
+            users.RestablecerContrasenaUsuario(new_password="newsecret123"),
             maestro_op,
         )
     assert exc_info.value.status_code == 400
     assert "usuario inactivo" in exc_info.value.detail
-
 
 def test_historial_password_permisos(monkeypatch):
     now = datetime.now(timezone.utc)
@@ -303,25 +289,24 @@ def test_historial_password_permisos(monkeypatch):
         },
         history_rows=mock_history,
     )
-    monkeypatch.setattr(usuarios, "get_db", lambda: db_context(db))
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db))
 
     # Supervisor asignado consulta historial
     sup_op = usuario_context(ID_SUPERVISOR_1, "SUPERVISOR")
-    hist = usuarios.historial_password_usuario(ID_ANALISTA_ASIGNADO, sup_op)
+    hist = users.historial_password_usuario(ID_ANALISTA_ASIGNADO, sup_op)
     assert len(hist) == 1
     assert hist[0]["nombre_restablecido_por"] == "Supervisor Uno"
 
     # Supervisor no asignado es rechazado
     sup_op2 = usuario_context(ID_SUPERVISOR_2, "SUPERVISOR")
     with pytest.raises(HTTPException) as exc_info:
-        usuarios.historial_password_usuario(ID_ANALISTA_ASIGNADO, sup_op2)
+        users.historial_password_usuario(ID_ANALISTA_ASIGNADO, sup_op2)
     assert exc_info.value.status_code == 403
 
     # Maestro sí puede consultar
     maestro_op = usuario_context(ID_MAESTRO, "MAESTRO")
-    hist_m = usuarios.historial_password_usuario(ID_ANALISTA_ASIGNADO, maestro_op)
+    hist_m = users.historial_password_usuario(ID_ANALISTA_ASIGNADO, maestro_op)
     assert len(hist_m) == 1
-
 
 def test_login_reset_solo_permite_maestro_y_registra_historial(monkeypatch):
     # Activar settings para login reset

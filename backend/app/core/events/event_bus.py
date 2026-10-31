@@ -6,12 +6,8 @@ from app.core.events.events import BaseEvent
 
 logger = logging.getLogger(__name__)
 
-
 class EventBus:
-    """
-    Bus de eventos en memoria asíncrono para la arquitectura monolítica modular.
-    Permite el desacoplamiento total entre módulos (Recepción, Cumplimiento, RAG, Asignación, Persistencia).
-    """
+    """Bus de eventos en memoria asíncrono para la arquitectura monolítica modular."""
 
     def __init__(self) -> None:
         self._subscribers: Dict[Type[BaseEvent], List[Callable]] = {}
@@ -46,10 +42,7 @@ class EventBus:
                 handler(event)
 
     def publish(self, event: BaseEvent) -> asyncio.Task | None:
-        """
-        Publica un evento y lo procesa en segundo plano sin bloquear el hilo principal.
-        Retorna la tarea de asyncio.
-        """
+        """Publica un evento y lo procesa en segundo plano sin bloquear el hilo principal."""
         try:
             loop = asyncio.get_running_loop()
             return loop.create_task(self.publish_now(event))
@@ -58,10 +51,8 @@ class EventBus:
             asyncio.run(self.publish_now(event))
             return None
 
-
 # Instancia singleton del bus de eventos
 _default_event_bus: EventBus | None = None
-
 
 def get_event_bus() -> EventBus:
     global _default_event_bus

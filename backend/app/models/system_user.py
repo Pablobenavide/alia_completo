@@ -4,7 +4,6 @@ from sqlalchemy import Column, String, DateTime, Text, Boolean, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
 from app.models.base import Base
 
-
 class UsuarioSistema(Base):
     __tablename__ = "usuario_sistema"
 

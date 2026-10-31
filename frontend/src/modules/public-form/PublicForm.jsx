@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 import { FORMULARIO_POR_DEFECTO } from './data/publicFormMock'
-import FormularioPublico from './components/FormularioPublico'
+import PublicFormFields from './components/PublicFormFields'
 
 export default function PublicForm() {
   const { orgId } = useParams()
@@ -32,7 +32,7 @@ export default function PublicForm() {
   if (!formConfig) return null
 
   return (
-    <FormularioPublico
+    <PublicFormFields
       formConfig={formConfig}
       requestType={requestType}
       onCambiarRequestType={setRequestType}

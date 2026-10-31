@@ -11,37 +11,38 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.db.postgres import get_db
-from app.modules.seguridad.auth_service import (
+from app.modules.security.auth_service import (
     crear_token,
     hash_password,
     verificar_password,
     verificar_token,
 )
-from app.modules.seguridad.permissions import (
+from app.modules.organization.schemas import (
+    RegistroMaestroRequest,
+    RegistroMaestroResponse,
+)
+from app.modules.organization.service import OrganizacionService
+from app.modules.security.permissions import (
     NOMBRES_PERMISOS,
     permisos_de_rol,
     tiene_permiso,
 )
-from app.modules.seguridad.roles import Rol
+from app.modules.security.roles import Rol
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
 bearer_scheme = HTTPBearer(auto_error=False)
-
 
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=1024)
 
-
 class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1)
-
 
 class RestablecerContrasenaRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     token: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=1024)
-
 
 class SesionUsuario(BaseModel):
     id_user: str
@@ -53,7 +54,6 @@ class SesionUsuario(BaseModel):
     permisos: list[str]
     funciones: list[str]
 
-
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
@@ -62,10 +62,8 @@ class TokenResponse(BaseModel):
     refresh_expires_in: int
     user: SesionUsuario
 
-
 class UsuarioActual(SesionUsuario):
     pass
-
 
 def _usuario_desde_fila(fila) -> UsuarioActual:
     permisos = sorted(permisos_de_rol(fila["role"]))
@@ -79,7 +77,6 @@ def _usuario_desde_fila(fila) -> UsuarioActual:
         permisos=permisos,
         funciones=[NOMBRES_PERMISOS[permiso] for permiso in permisos],
     )
-
 
 def _crear_respuesta_tokens(fila, session_id: str, refresh_jti: str) -> TokenResponse:
     usuario = _usuario_desde_fila(fila)
@@ -103,6 +100,26 @@ def _crear_respuesta_tokens(fila, session_id: str, refresh_jti: str) -> TokenRes
         user=usuario,
     )
 
+@router.post(
+    "/registro-maestro",
+    response_model=RegistroMaestroResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Registrar un nuevo usuario maestro con su organización independiente (HU-18)",
+)
+@router.post(
+    "/registro",
+    response_model=RegistroMaestroResponse,
+    status_code=status.HTTP_201_CREATED,
+    include_in_schema=False,
+)
+def registrar_maestro(request: RegistroMaestroRequest):
+    return OrganizacionService.dar_alta_maestro(
+        nombre_organizacion=request.nombre_organizacion,
+        segmento_industria=request.segmento_industria,
+        full_name=request.full_name,
+        email=request.email,
+        password=request.password,
+    )
 
 @router.post("/login", response_model=TokenResponse)
 def login(request: LoginRequest):
@@ -164,7 +181,6 @@ def login(request: LoginRequest):
         )
         db.commit()
         return respuesta
-
 
 @router.post("/restablecer-contrasena")
 def restablecer_contrasena(request: RestablecerContrasenaRequest):
@@ -241,7 +257,6 @@ def restablecer_contrasena(request: RestablecerContrasenaRequest):
         db.commit()
 
     return {"message": "La contraseña de la cuenta maestra fue restablecida."}
-
 
 @router.post("/refresh", response_model=TokenResponse)
 def renovar_sesion(request: RefreshRequest):
@@ -322,7 +337,6 @@ def renovar_sesion(request: RefreshRequest):
         db.commit()
         return respuesta
 
-
 def get_current_user(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(bearer_scheme)
@@ -381,7 +395,6 @@ def get_current_user(
         )
     return _usuario_desde_fila(fila)
 
-
 def require_roles(*roles: Rol):
     def validar_rol(
         usuario: Annotated[UsuarioActual, Depends(get_current_user)],
@@ -391,7 +404,6 @@ def require_roles(*roles: Rol):
         return usuario
 
     return validar_rol
-
 
 def require_permission(permission: str):
     def validar_permiso(
@@ -403,14 +415,12 @@ def require_permission(permission: str):
 
     return validar_permiso
 
-
 def validar_organizacion(usuario: UsuarioActual, id_organizacion: str) -> None:
     if usuario.id_organizacion != str(id_organizacion):
         raise HTTPException(
             status_code=403,
             detail="No tiene acceso a datos de otra organización",
         )
-
 
 @router.post("/logout")
 def logout(
@@ -450,7 +460,6 @@ def logout(
         )
         db.commit()
     return {"message": "Sesión cerrada"}
-
 
 @router.get("/me", response_model=SesionUsuario)
 def obtener_usuario_actual(

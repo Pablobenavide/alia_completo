@@ -1,16 +1,4 @@
-/**
- * @file useUsers.js
- * @description Gestión Cifrada del módulo de Usuarios en RAM con Sliding TTL de 5 minutos
- * por inactividad de ruta, Memory Pinning y Cero Base64.
- *
- * REGLAS APLICADAS:
- * 1. Pinning activo: Mientras el usuario esté en la ruta o viendo el perfil, la llave
- *    ['users', 'current'] o ['users', 'detail', id] se mantiene fijada (isPinned: true).
- * 2. Al cambiar de ruta: Se desmarca (isPinned: false) e inicia la cuenta regresiva de 5 minutos (300,000 ms).
- * 3. Si vuelve antes de 5 minutos: Se descifra el Uint8Array en microsegundos sin tocar la red.
- * 4. Si pasan más de 5 minutos inactivo: El recolector automático ejecuta shredEntry (.fill(0)).
- *    Al reingresar, se vuelve a consultar la base de datos de forma limpia.
- */
+// Gestión Cifrada del módulo de Usuarios en RAM con Sliding TTL de 5 minutos.
 
 import { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -24,9 +12,7 @@ import {
   unpinKey,
 } from '../security/secureVault'
 
-/**
- * Consulta el usuario autenticado desde el backend/BD.
- */
+// Consulta el usuario autenticado desde el backend/BD.
 async function fetchCurrentUserFromDB() {
   try {
     const { data } = await apiClient.get(ENDPOINTS.auth.me)
@@ -61,9 +47,7 @@ async function fetchCurrentUserFromDB() {
   }
 }
 
-/**
- * Consulta detalle de un usuario específico.
- */
+// Consulta detalle de un usuario específico.
 async function fetchUserDetailFromDB(userId) {
   try {
     const { data } = await apiClient.get(`/usuarios/${userId}`)
@@ -79,9 +63,7 @@ async function fetchUserDetailFromDB(userId) {
   }
 }
 
-/**
- * Consulta directorio de usuarios.
- */
+// Consulta directorio de usuarios.
 async function fetchUsersDirectoryFromDB() {
   try {
     const [supervisores, analistas] = await Promise.all([
@@ -101,9 +83,7 @@ async function fetchUsersDirectoryFromDB() {
 export const CURRENT_USER_QUERY_KEY = Object.freeze(['users', 'current'])
 export const USERS_DIRECTORY_QUERY_KEY = Object.freeze(['users', 'list'])
 
-/**
- * Hook para consultar el usuario actual con soporte de Pinning y Sliding TTL de 5 minutos.
- */
+// Hook para consultar el usuario actual con soporte de Pinning y Sliding TTL de 5 minutos.
 export function useCurrentUser() {
   useEffect(() => {
     // Al montar la ruta, fija la clave para evitar expiración mientras se visualiza
@@ -120,9 +100,7 @@ export function useCurrentUser() {
   })
 }
 
-/**
- * Hook para consultar el detalle de un usuario con Pinning de ruta activa.
- */
+// Hook para consultar el detalle de un usuario con Pinning de ruta activa.
 export function useUserDetail(userId) {
   useEffect(() => {
     if (!userId) return undefined
@@ -140,9 +118,7 @@ export function useUserDetail(userId) {
   })
 }
 
-/**
- * Hook para consultar la lista o directorio de usuarios del sistema.
- */
+// Hook para consultar la lista o directorio de usuarios del sistema.
 export function useUsersDirectory() {
   useEffect(() => {
     pinKey(USERS_DIRECTORY_QUERY_KEY)
@@ -157,10 +133,7 @@ export function useUsersDirectory() {
   })
 }
 
-/**
- * Mutación para actualizar datos de un usuario en BD y recifrar únicamente
- * su registro binario en RAM sin recargar ningún otro dato.
- */
+// Mutación para actualizar datos de un usuario en BD y recifrar únicamente.
 export function useUpdateUser() {
   const queryClient = useQueryClient()
 

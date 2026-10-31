@@ -1,10 +1,4 @@
-/**
- * @file usePQRs.js
- * @description Hook de asignación continua de PQR para soporte de +200 tickets por turno
- * conectado directamente al backend, con consumo plano de RAM y destrucción criptográfica (Memory Zeroing).
- *
- * Cero datos de prueba locales: Conexión 100% directa al API REST del backend (/recepcion/bandeja).
- */
+// Hook de asignación continua de PQR para soporte de +200 tickets por turno.
 
 import { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -20,9 +14,7 @@ import {
 
 export const ACTIVE_PQR_QUERY_KEY = Object.freeze(['pqrs', 'active'])
 
-/**
- * Normaliza el payload de la PQR devuelto por el backend a la estructura visual del frontend.
- */
+// Normaliza el payload de la PQR devuelto por el backend a la estructura visual del frontend.
 export function normalizarTicketBackend(ticket) {
   if (!ticket) return null
 
@@ -52,6 +44,7 @@ export function normalizarTicketBackend(ticket) {
 
   // Mapeo de prioridad
   const prioridadMapeada = {
+    URGENT: 'Urgente',
     HIGH: 'Alta',
     MEDIUM: 'Media',
     LOW: 'Baja',
@@ -84,9 +77,7 @@ export function normalizarTicketBackend(ticket) {
   }
 }
 
-/**
- * Consulta el backend para obtener la PQR asignada al agente.
- */
+// Consulta el backend para obtener la PQR asignada al agente.
 export async function fetchNextPQRFromDB() {
   try {
     const { data } = await apiClient.get(ENDPOINTS.tickets.bandeja)
@@ -112,11 +103,7 @@ export async function fetchNextPQRFromDB() {
   }
 }
 
-/**
- * Hook para consultar la PQR activa del agente.
- * Se fija automáticamente en memoria mientras la pantalla esté activa;
- * al salir de la pantalla se desmarca para que inicie el Sliding TTL de 5 minutos.
- */
+// Hook para consultar la PQR activa del agente.
 export function useActivePQR() {
   useEffect(() => {
     pinKey(ACTIVE_PQR_QUERY_KEY)
@@ -131,15 +118,7 @@ export function useActivePQR() {
   })
 }
 
-/**
- * Hook de Mutación: "Aprobar PQR -> Destrucción Criptográfica en RAM -> Asignar Siguiente".
- *
- * Conecta directamente a los endpoints del backend:
- * - PUT /recepcion/respuestas/{id_response}/edicion (si hubo cambios)
- * - POST /recepcion/respuestas/{id_response}/aprobar
- *
- * Aplica Memory Zeroing (.fill(0)) en la RAM del navegador al terminar cada caso.
- */
+// Hook de Mutación: "Aprobar PQR -> Destrucción Criptográfica en RAM -> Asignar Siguiente".
 export function useApproveAndAssignNextPQR() {
   const queryClient = useQueryClient()
 

@@ -4,7 +4,7 @@ export const ROLES = {
   ANALISTA: 'Analista',
 }
 
-/** Ruta inicial sugerida para cada rol. */
+// Ruta inicial sugerida para cada rol.
 export const RUTA_INICIAL_POR_ROL = {
   [ROLES.MAESTRO]: '/summary',
   [ROLES.SUPERVISOR]: '/dashboard',
@@ -19,12 +19,12 @@ export const RUTAS_POR_ROL = {
     '/conocimiento',
     '/plantillas',
     '/organizacion',
-    '/marco-regulatorio',
+    '/regulatory-framework',
     '/auditoria',
     '/permisos',
     '/seguridad',
   ],
-  [ROLES.SUPERVISOR]: ['/dashboard', '/analisis', '/tickets', '/equipo'],
+  [ROLES.SUPERVISOR]: ['/dashboard', '/analisis', '/tickets', '/team'],
   [ROLES.ANALISTA]: ['/bandeja', '/historial'],
 }
 
