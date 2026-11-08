@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { obtenerAreas, crearArea as apiCrearArea, eliminarArea as apiEliminarArea } from '../organization.service'
-import { AREAS_POR_DEFECTO } from '../data/organizationMock'
 
 export function useAreasConfig(isMaestro, localStorageKeys, mostrarMensaje) {
+  const areasStorageKey = localStorageKeys?.areas
   const [areas, setAreas] = useState([])
-  const [cargando, setCargando] = useState(true)
+  const [cargando, setCargando] = useState(Boolean(isMaestro))
   const [guardando, setGuardando] = useState(false)
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
 
@@ -15,11 +15,11 @@ export function useAreasConfig(isMaestro, localStorageKeys, mostrarMensaje) {
       const data = await obtenerAreas()
       if (Array.isArray(data)) {
         setAreas(data)
-        if (localStorageKeys?.areas) {
-          localStorage.setItem(localStorageKeys.areas, JSON.stringify(data))
+        if (areasStorageKey) {
+          localStorage.setItem(areasStorageKey, JSON.stringify(data))
         }
       } else {
-        const guardadasLocal = localStorageKeys?.areas ? localStorage.getItem(localStorageKeys.areas) : null
+        const guardadasLocal = areasStorageKey ? localStorage.getItem(areasStorageKey) : null
         if (guardadasLocal) {
           try {
             setAreas(JSON.parse(guardadasLocal))
@@ -32,7 +32,7 @@ export function useAreasConfig(isMaestro, localStorageKeys, mostrarMensaje) {
       }
     } catch (error) {
       console.warn('Error al cargar áreas desde backend, utilizando almacenamiento local:', error)
-      const guardadasLocal = localStorageKeys?.areas ? localStorage.getItem(localStorageKeys.areas) : null
+      const guardadasLocal = areasStorageKey ? localStorage.getItem(areasStorageKey) : null
       if (guardadasLocal) {
         try {
           setAreas(JSON.parse(guardadasLocal))
@@ -45,13 +45,59 @@ export function useAreasConfig(isMaestro, localStorageKeys, mostrarMensaje) {
     } finally {
       setCargando(false)
     }
-  }, [localStorageKeys?.areas])
+  }, [areasStorageKey])
 
   useEffect(() => {
-    if (isMaestro) {
-      cargarAreas()
+    if (!isMaestro) return
+
+    let active = true
+
+    async function cargarInicial() {
+      try {
+        const data = await obtenerAreas()
+        if (!active) return
+        if (Array.isArray(data)) {
+          setAreas(data)
+          if (areasStorageKey) {
+            localStorage.setItem(areasStorageKey, JSON.stringify(data))
+          }
+        } else {
+          const guardadasLocal = areasStorageKey ? localStorage.getItem(areasStorageKey) : null
+          if (guardadasLocal) {
+            try {
+              setAreas(JSON.parse(guardadasLocal))
+            } catch {
+              setAreas([])
+            }
+          } else {
+            setAreas([])
+          }
+        }
+      } catch (error) {
+        if (!active) return
+        console.warn('Error al cargar áreas desde backend, utilizando almacenamiento local:', error)
+        const guardadasLocal = areasStorageKey ? localStorage.getItem(areasStorageKey) : null
+        if (guardadasLocal) {
+          try {
+            setAreas(JSON.parse(guardadasLocal))
+          } catch {
+            setAreas([])
+          }
+        } else {
+          setAreas([])
+        }
+      } finally {
+        if (active) {
+          setCargando(false)
+        }
+      }
     }
-  }, [isMaestro, cargarAreas])
+
+    cargarInicial()
+    return () => {
+      active = false
+    }
+  }, [isMaestro, areasStorageKey])
 
   // Crear una nueva área
   const handleCrearArea = async ({ codigo, nombre, descripcion }) => {
@@ -86,8 +132,8 @@ export function useAreasConfig(isMaestro, localStorageKeys, mostrarMensaje) {
 
       const actualizadas = [...areas, nuevaArea]
       setAreas(actualizadas)
-      if (localStorageKeys?.areas) {
-        localStorage.setItem(localStorageKeys.areas, JSON.stringify(actualizadas))
+      if (areasStorageKey) {
+        localStorage.setItem(areasStorageKey, JSON.stringify(actualizadas))
       }
 
       mostrarMensaje(`Área '${nomNormalizado}' creada exitosamente.`, 'success')
@@ -120,8 +166,8 @@ export function useAreasConfig(isMaestro, localStorageKeys, mostrarMensaje) {
         return true
       })
       setAreas(filtradas)
-      if (localStorageKeys?.areas) {
-        localStorage.setItem(localStorageKeys.areas, JSON.stringify(filtradas))
+      if (areasStorageKey) {
+        localStorage.setItem(areasStorageKey, JSON.stringify(filtradas))
       }
       mostrarMensaje('Área eliminada exitosamente.', 'success')
       return true

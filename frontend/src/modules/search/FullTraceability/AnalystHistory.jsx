@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { FiSearch, FiEye, FiX } from 'react-icons/fi'
 import { listarTickets } from '../search.service'
 
@@ -16,22 +16,32 @@ export default function AnalystHistory() {
   const [cargando, setCargando] = useState(true)
   const [ticketModal, setTicketModal] = useState(null)
 
-  const cargarHistorial = useCallback(async () => {
-    setCargando(true)
-    try {
-      const res = await listarTickets({ limit: 100 })
-      setTickets(res?.tickets || [])
-    } catch (err) {
-      console.warn('[AnalystHistory] Error al cargar historial:', err)
-      setTickets([])
-    } finally {
-      setCargando(false)
+  useEffect(() => {
+    let cancel = false
+
+    async function cargarHistorial() {
+      try {
+        const res = await listarTickets({ limit: 100 })
+        if (!cancel) {
+          setTickets(res?.tickets || [])
+        }
+      } catch (err) {
+        if (!cancel) {
+          console.warn('[AnalystHistory] Error al cargar historial:', err)
+          setTickets([])
+        }
+      } finally {
+        if (!cancel) {
+          setCargando(false)
+        }
+      }
+    }
+
+    cargarHistorial()
+    return () => {
+      cancel = true
     }
   }, [])
-
-  useEffect(() => {
-    cargarHistorial()
-  }, [cargarHistorial])
 
   const ticketsFiltrados = tickets.filter((t) => {
     const coincideTexto =

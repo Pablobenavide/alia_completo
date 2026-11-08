@@ -2,8 +2,6 @@ import { useState, useMemo } from 'react'
 import {
   FiBookOpen,
   FiFileText,
-  FiDatabase,
-  FiCheckCircle,
   FiLayers,
   FiShield,
   FiCreditCard,

@@ -12,7 +12,6 @@ import {
   FiActivity,
   FiTag,
   FiCornerDownRight,
-  FiCheck,
   FiEye,
 } from 'react-icons/fi'
 import { buscarTicket, listarTickets } from '../search.service'
@@ -64,8 +63,31 @@ export default function SearchTicket() {
   }, [])
 
   useEffect(() => {
-    cargarLista()
-  }, [cargarLista])
+    let cancel = false
+
+    async function cargarInicial() {
+      try {
+        const res = await listarTickets()
+        if (!cancel) {
+          setTicketsRecientes(res?.tickets || [])
+        }
+      } catch (err) {
+        if (!cancel) {
+          console.warn('[SearchTicket] Error al listar tickets:', err)
+          setTicketsRecientes([])
+        }
+      } finally {
+        if (!cancel) {
+          setCargandoLista(false)
+        }
+      }
+    }
+
+    cargarInicial()
+    return () => {
+      cancel = true
+    }
+  }, [])
 
   // Buscar un ticket específico por número de radicado
   const handleBuscar = async (e) => {

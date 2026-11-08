@@ -19,7 +19,7 @@ export default function UserManagement() {
     actionType,
     handleAction,
     closeActionModal,
-    confirmAction,
+
     // Crear usuario
     showCrearModal,
     setShowCrearModal,
