@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import {
   asignarSupervisor as asignarSupervisorApi,
   crearUsuario,
+  deshabilitarUsuario as deshabilitarUsuarioApi,
+  eliminarUsuario as eliminarUsuarioApi,
   getUsuarios,
   restablecerContrasena as restablecerContrasenaApi,
 } from '../users.service'
@@ -24,7 +26,7 @@ export function useUserManagement() {
   const [analistasSeleccionados, setAnalistasSeleccionados] = useState([])
   const [rolChange, setRolChange] = useState(null)
 
-  const supervisores = usuarios.filter((usuario) => usuario.rol === 'Supervisor')
+  const supervisores = usuarios.filter((usuario) => usuario.rol === 'Supervisor' && usuario.estado === 'Activo')
   const analistas = usuarios.filter((usuario) => usuario.rol === 'Analista')
 
   const recargarUsuarios = async () => {
@@ -172,6 +174,39 @@ export function useUserManagement() {
     }
   }
 
+  const handleDeshabilitarUsuario = async () => {
+    if (!actionUser) return
+    const nuevoEstadoActivo = actionUser.estado === 'Inactivo'
+    try {
+      await deshabilitarUsuarioApi(actionUser.id, nuevoEstadoActivo)
+      await recargarUsuarios()
+      notificar(
+        nuevoEstadoActivo
+          ? 'Usuario habilitado correctamente.'
+          : 'Usuario deshabilitado correctamente.',
+      )
+      closeActionModal()
+    } catch (error) {
+      const mensaje =
+        error.response?.data?.detail || error.message || 'No fue posible actualizar el estado del usuario.'
+      notificar(mensaje, 'error')
+    }
+  }
+
+  const handleEliminarUsuario = async () => {
+    if (!actionUser) return
+    try {
+      await eliminarUsuarioApi(actionUser.id)
+      await recargarUsuarios()
+      notificar('Usuario eliminado correctamente.')
+      closeActionModal()
+    } catch (error) {
+      const mensaje =
+        error.response?.data?.detail || error.message || 'No fue posible eliminar el usuario.'
+      notificar(mensaje, 'error')
+    }
+  }
+
   return {
     usuarios,
     supervisores,
@@ -210,6 +245,8 @@ export function useUserManagement() {
     handleRolChange,
     confirmarCambioRol,
     handleRestablecerContrasena,
+    handleDeshabilitarUsuario,
+    handleEliminarUsuario,
     toastMessage,
     toastType,
     setToastMessage,

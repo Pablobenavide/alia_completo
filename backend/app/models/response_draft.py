@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import uuid
 from sqlalchemy import Column, String, DateTime, Text, Boolean, ForeignKey
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 from app.models.base import Base
 
 class ResponseDraft(Base):
@@ -34,6 +34,7 @@ class ResponseDraft(Base):
         ForeignKey("usuario_sistema.id_user", ondelete="SET NULL"),
         nullable=True,
     )
+    fuentes_rag = Column(JSONB, nullable=True)
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,

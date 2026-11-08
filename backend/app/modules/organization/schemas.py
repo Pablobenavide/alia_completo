@@ -40,7 +40,14 @@ class OrganizacionResponse(BaseModel):
     estado_vinculo_formulario: str = "PENDIENTE"
     entidades_regulatorias: List[str] = Field(default_factory=list)
     entidad_regulatoria: Optional[str] = None
+    api_key: Optional[str] = None
     fecha_creacion: Optional[str] = None
+
+class ApiKeyResponse(BaseModel):
+    status: str = "success"
+    message: str = "Clave de acceso obtenida exitosamente"
+    api_key: str
+    id_organizacion: str
 
 class RegistroMaestroResponse(BaseModel):
     status: str = "success"
@@ -65,3 +72,31 @@ class MarcoRegulatorioResponse(BaseModel):
     entidades: List[str] = Field(default_factory=list)
     entidades_regulatorias: List[str] = Field(default_factory=list)
     entidad_regulatoria: Optional[str] = None
+
+class AreaCreateRequest(BaseModel):
+    codigo: str = Field(
+        ...,
+        min_length=2,
+        max_length=50,
+        description="Código único identificador del área/departamento (ej: FACTURACION, GARANTIAS)",
+    )
+    nombre: str = Field(
+        ...,
+        min_length=2,
+        max_length=150,
+        description="Nombre descriptivo del área (ej: Facturación y Cartera, Atención al Cliente)",
+    )
+    descripcion: Optional[str] = Field(
+        None,
+        max_length=500,
+        description="Descripción opcional de las funciones y alcance del área",
+    )
+
+class AreaResponse(BaseModel):
+    id_area: str
+    id_organizacion: str
+    codigo: str
+    nombre: str
+    descripcion: Optional[str] = None
+    activo: bool = True
+    fecha_creacion: Optional[str] = None

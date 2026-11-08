@@ -368,7 +368,14 @@ def detectar_y_anonimizar_pqr(texto: str) -> ResultadoAnonimizacion:
                         return any(not (end <= s or start >= e) for s, e in spans_marcadores)
 
                     resultados_validos = [
-                        r for r in resultados_presidio if not se_solapa(r.start, r.end)
+                        r for r in resultados_presidio
+                        if not se_solapa(r.start, r.end)
+                        and texto_actual[r.start:r.end].strip().lower() not in {
+                            "documentacion", "documentación", "organizacion", "organización",
+                            "peticion", "petición", "reclamo", "reclamos", "reclamacion", "reclamación",
+                            "solicitud", "instrucciones", "normativa", "politicas", "políticas",
+                            "garantias", "garantías",
+                        }
                     ]
 
                     if resultados_validos:

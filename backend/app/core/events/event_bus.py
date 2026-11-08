@@ -43,12 +43,37 @@ class EventBus:
 
     def publish(self, event: BaseEvent) -> asyncio.Task | None:
         """Publica un evento y lo procesa en segundo plano sin bloquear el hilo principal."""
+        handlers = self._subscribers.get(type(event), [])
+        if not handlers:
+            return None
+
         try:
             loop = asyncio.get_running_loop()
             return loop.create_task(self.publish_now(event))
         except RuntimeError:
-            # Si no hay loop en ejecución (ej. contexto síncrono puro de scripts), se corre con asyncio.run
-            asyncio.run(self.publish_now(event))
+            # Si no hay loop en ejecución, ejecutar directamente sin inicializar sockets de proactor
+            for handler in handlers:
+                try:
+                    if inspect.iscoroutinefunction(handler):
+                        coro = handler(event)
+                        stack = [coro]
+                        res = None
+                        while stack:
+                            curr = stack[-1]
+                            try:
+                                v = curr.send(res)
+                                if inspect.iscoroutine(v):
+                                    stack.append(v)
+                                    res = None
+                                else:
+                                    res = v
+                            except StopIteration as e:
+                                stack.pop()
+                                res = e.value
+                    else:
+                        handler(event)
+                except Exception as e:
+                    logger.error(f"[EventBus] Error ejecutando handler {handler}: {e}")
             return None
 
 # Instancia singleton del bus de eventos

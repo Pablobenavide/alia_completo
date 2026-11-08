@@ -3,9 +3,26 @@ import { leerSesion, guardarSesion, limpiarSesion } from '../security/tokenStora
 const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:8001/api/v1'
 let refreshRequest
 
-function buildUrl(path) {
-  if (/^https?:\/\//i.test(path)) return path
-  return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`
+function buildUrl(path, params) {
+  if (!path || typeof path !== 'string') {
+    throw new Error(
+      `[apiClient] Ruta de API no válida o no definida: "${path}". Verifique la configuración en ENDPOINTS.`
+    )
+  }
+  let url = /^https?:\/\//i.test(path) ? path : `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`
+  if (params && typeof params === 'object') {
+    const searchParams = new URLSearchParams()
+    Object.entries(params).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && val !== '') {
+        searchParams.append(key, val)
+      }
+    })
+    const queryString = searchParams.toString()
+    if (queryString) {
+      url += (url.includes('?') ? '&' : '?') + queryString
+    }
+  }
+  return url
 }
 
 function notifySessionExpired() {
@@ -46,6 +63,12 @@ async function refreshSession() {
 }
 
 async function request(method, path, body, options = {}, retried = false) {
+  if (!path || typeof path !== 'string') {
+    throw new Error(
+      `[apiClient] No se puede ejecutar '${method}' con una ruta no definida o vacía (${JSON.stringify(path)}). Verifique que el endpoint esté configurado en ENDPOINTS.`
+    )
+  }
+
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
   const session = leerSesion()
   const headers = new Headers(options.headers)
@@ -56,7 +79,7 @@ async function request(method, path, body, options = {}, retried = false) {
     headers.set('Authorization', `Bearer ${session.access_token}`)
   }
 
-  const response = await fetch(buildUrl(path), {
+  const response = await fetch(buildUrl(path, options?.params), {
     ...options,
     method,
     headers,

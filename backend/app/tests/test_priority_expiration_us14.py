@@ -130,6 +130,7 @@ def test_radicacion_usa_configuracion_vigente_y_calcula_prioridad():
     # Mocking: 1. SELECT dias_limite from sla_config -> 2 días hábiles (configuración estricta de la org)
     # 2. SELECT fecha from dias_festivos -> []
     mock_db.execute.side_effect = [
+        MockResult([]),      # validar_tracking_number_unico -> no existe
         MockResult([(2,)]),  # sla_config: 2 días hábiles para CLAIM
         MockResult([]),      # dias_festivos
         MockResult([]),      # festivos para prioridad

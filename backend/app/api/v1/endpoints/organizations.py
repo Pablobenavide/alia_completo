@@ -1,5 +1,5 @@
 import logging
-from typing import Dict, Any
+from typing import Dict, Any, List
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.modules.organization.schemas import (
@@ -7,6 +7,9 @@ from app.modules.organization.schemas import (
     RegistroMaestroResponse,
     ActualizarMarcoRegulatorioRequest,
     MarcoRegulatorioResponse,
+    ApiKeyResponse,
+    AreaCreateRequest,
+    AreaResponse,
 )
 from app.modules.organization.service import OrganizacionService
 from app.modules.security.dependencies import (
@@ -56,6 +59,31 @@ def obtener_mi_organizacion(usuario: dict = Depends(obtener_usuario_actual)):
     )
 
 @router.get(
+    "/me/api-key",
+    response_model=ApiKeyResponse,
+    summary="Obtener clave de acceso API propia de mi organización para triaje externo (HU-20)",
+)
+def obtener_mi_api_key(usuario: dict = Depends(obtener_usuario_actual)):
+    """Retorna la clave de acceso propia de la organización para integración de triaje externo."""
+    return OrganizacionService.obtener_api_key(
+        id_organizacion=str(usuario["id_organizacion"]),
+        usuario=usuario,
+    )
+
+@router.post(
+    "/me/api-key/regenerar",
+    response_model=ApiKeyResponse,
+    summary="Regenerar clave de acceso API de mi organización (requiere rol Maestro)",
+)
+def regenerar_mi_api_key(usuario: dict = Depends(obtener_usuario_actual)):
+    """Regenera de forma segura la clave de acceso API para triaje externo."""
+    exigir_rol(usuario, "MAESTRO")
+    return OrganizacionService.regenerar_api_key(
+        id_organizacion=str(usuario["id_organizacion"]),
+        usuario=usuario,
+    )
+
+@router.get(
     "/{id_organizacion}",
     summary="Consultar organización por identificador (con aislamiento estricto)",
 )
@@ -75,6 +103,11 @@ def obtener_organizacion_por_id(
     response_model=MarcoRegulatorioResponse,
     summary="Consultar marco regulatorio y entidades de vigilancia de mi organización",
 )
+@router.get(
+    "/me/regulatory-framework",
+    response_model=MarcoRegulatorioResponse,
+    include_in_schema=False,
+)
 def obtener_mi_marco_regulatorio(usuario: dict = Depends(obtener_usuario_actual)):
     """Retorna las entidades de vigilancia y marco normativo configurados para la organización del usuario."""
     return OrganizacionService.obtener_marco_regulatorio(
@@ -86,6 +119,11 @@ def obtener_mi_marco_regulatorio(usuario: dict = Depends(obtener_usuario_actual)
     "/me/marco-regulatorio",
     response_model=MarcoRegulatorioResponse,
     summary="Actualizar marco regulatorio y entidades de vigilancia de mi organización",
+)
+@router.put(
+    "/me/regulatory-framework",
+    response_model=MarcoRegulatorioResponse,
+    include_in_schema=False,
 )
 def actualizar_mi_marco_regulatorio(
     solicitud: ActualizarMarcoRegulatorioRequest,
@@ -133,3 +171,105 @@ def actualizar_marco_regulatorio_por_id(
         entidad_regulatoria=solicitud.entidad_regulatoria,
         usuario=usuario,
     )
+
+@router.get(
+    "/me/areas",
+    response_model=List[AreaResponse],
+    summary="Listar las áreas existentes de mi organización",
+)
+def listar_mis_areas(usuario: dict = Depends(obtener_usuario_actual)):
+    """Retorna las áreas o departamentos de la propia organización."""
+    return OrganizacionService.obtener_areas(
+        id_organizacion=str(usuario["id_organizacion"]),
+        usuario=usuario,
+    )
+
+@router.post(
+    "/me/areas",
+    response_model=AreaResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear una nueva área en mi organización (requiere rol Maestro)",
+)
+def crear_mi_area(
+    solicitud: AreaCreateRequest,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    """Crea una nueva área o departamento en la organización del usuario maestro."""
+    exigir_rol(usuario, "MAESTRO")
+    return OrganizacionService.crear_area(
+        id_organizacion=str(usuario["id_organizacion"]),
+        codigo=solicitud.codigo,
+        nombre=solicitud.nombre,
+        descripcion=solicitud.descripcion,
+        usuario=usuario,
+    )
+
+@router.delete(
+    "/me/areas/{id_area}",
+    summary="Eliminar un área de mi organización (requiere rol Maestro)",
+)
+def eliminar_mi_area(
+    id_area: str,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    """Elimina un área o departamento de la propia organización."""
+    exigir_rol(usuario, "MAESTRO")
+    return OrganizacionService.eliminar_area(
+        id_organizacion=str(usuario["id_organizacion"]),
+        id_area=id_area,
+        usuario=usuario,
+    )
+
+@router.get(
+    "/{id_organizacion}/areas",
+    response_model=List[AreaResponse],
+    summary="Listar áreas de una organización por id",
+)
+def listar_areas_por_id(
+    id_organizacion: str,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_misma_organizacion(id_organizacion, usuario)
+    return OrganizacionService.obtener_areas(
+        id_organizacion=id_organizacion,
+        usuario=usuario,
+    )
+
+@router.post(
+    "/{id_organizacion}/areas",
+    response_model=AreaResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear un área para una organización por id",
+)
+def crear_area_por_id(
+    id_organizacion: str,
+    solicitud: AreaCreateRequest,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_misma_organizacion(id_organizacion, usuario)
+    exigir_rol(usuario, "MAESTRO")
+    return OrganizacionService.crear_area(
+        id_organizacion=id_organizacion,
+        codigo=solicitud.codigo,
+        nombre=solicitud.nombre,
+        descripcion=solicitud.descripcion,
+        usuario=usuario,
+    )
+
+@router.delete(
+    "/{id_organizacion}/areas/{id_area}",
+    summary="Eliminar un área de una organización por id",
+)
+def eliminar_area_por_id(
+    id_organizacion: str,
+    id_area: str,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_misma_organizacion(id_organizacion, usuario)
+    exigir_rol(usuario, "MAESTRO")
+    return OrganizacionService.eliminar_area(
+        id_organizacion=id_organizacion,
+        id_area=id_area,
+        usuario=usuario,
+    )
+

@@ -1,17 +1,29 @@
+import apiClient from '../../services/apiClient'
+import { ENDPOINTS } from '../../services/endpoints'
 import { tarjetasResumen, comparativoEquipos, tiposPqrs, eventosSeguridad } from './data/summaryMock'
 
-// Servicio del resumen del Maestro (dashboard de administración).
-//
-// TODO(backend): conectar contra el API REST (FastAPI) usando `apiClient`:
-//   import apiClient from '../../services/apiClient'
-//   export const getResumen = () => apiClient.get(ENDPOINTS.dashboard.resumen)
-//   export const getComparativoEquipos = () => apiClient.get(ENDPOINTS.dashboard.comparativoEquipos)
-
-export const getResumen = async () => ({
-  tarjetasResumen,
-  comparativoEquipos,
-  tiposPqrs,
-  eventosSeguridad,
-})
+// Servicio del resumen del Maestro (dashboard de administración conectado al API REST).
+export const getResumen = async () => {
+  try {
+    const { data } = await apiClient.get(ENDPOINTS.dashboard.indicadoresMaestro)
+    if (data && typeof data === 'object') {
+      return {
+        tarjetasResumen: data.tarjetasResumen || data.indicadores || tarjetasResumen,
+        comparativoEquipos: data.comparativoEquipos || comparativoEquipos,
+        tiposPqrs: data.tiposPqrs || tiposPqrs,
+        eventosSeguridad: data.eventosSeguridad || eventosSeguridad,
+        ...data,
+      }
+    }
+  } catch (err) {
+    console.warn('[DashboardService] Usando datos de respaldo para el dashboard:', err.message)
+  }
+  return {
+    tarjetasResumen,
+    comparativoEquipos,
+    tiposPqrs,
+    eventosSeguridad,
+  }
+}
 
 export default { getResumen }

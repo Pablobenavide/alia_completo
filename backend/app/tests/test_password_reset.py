@@ -348,3 +348,32 @@ def test_login_reset_solo_permite_maestro_y_registra_historial(monkeypatch):
     insert_hist = next(p for sql, p in db_maestro.statements if "INSERT INTO password_reset_history" in sql)
     assert insert_hist["id_usuario"] == ID_MAESTRO
     assert insert_hist["restablecido_por"] == ID_MAESTRO
+
+
+def test_supervisor_restablece_contrasena_con_id_user_string(monkeypatch):
+    """Verifica que el supervisor pueda restablecer la clave incluso si su id_user viene como string."""
+    db = FakeDB(
+        target_user={
+            "id_user": ID_ANALISTA_ASIGNADO,
+            "role": "ANALISTA",
+            "activo": True,
+            "supervisor_asignado": ID_SUPERVISOR_1,
+            "id_organizacion": ID_ORGANIZACION,
+        }
+    )
+    monkeypatch.setattr(users, "get_db", lambda: db_context(db))
+
+    operador = {
+        "id_user": str(ID_SUPERVISOR_1),
+        "role": "SUPERVISOR",
+        "id_organizacion": ID_ORGANIZACION,
+        "activo": True,
+    }
+    res = users.restablecer_contrasena_usuario(
+        ID_ANALISTA_ASIGNADO,
+        users.RestablecerContrasenaUsuario(new_password="newsecret123"),
+        operador,
+    )
+
+    assert res["id_usuario"] == str(ID_ANALISTA_ASIGNADO)
+    assert db.committed is True

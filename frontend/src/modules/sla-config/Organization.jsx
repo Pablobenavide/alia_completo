@@ -4,12 +4,14 @@ import Message from '../../components/Message/Message'
 import { clavesLocalStorage } from './data/organizationMock'
 import OrganizationData from './components/OrganizationData'
 import RegulatoryFrameworkCard from './components/RegulatoryFrameworkCard'
+import OrganizationAreas from './components/OrganizationAreas'
 import FormDesigner from './components/FormDesigner'
 import SlaParameters from './components/SlaParameters'
 import RestrictedAccess from './components/RestrictedAccess'
 import { useFormConfig } from './hooks/useFormConfig'
 import { useRegulatoryFrameworkConfig } from './hooks/useRegulatoryFrameworkConfig'
 import { useSlaConfig } from './hooks/useSlaConfig'
+import { useAreasConfig } from './hooks/useAreasConfig'
 
 export default function Organization({ user }) {
   const localStorageKeys = clavesLocalStorage(user?.id_organizacion)
@@ -39,6 +41,16 @@ export default function Organization({ user }) {
   } = useRegulatoryFrameworkConfig(isMaestro, localStorageKeys, mostrarMensaje)
 
   const {
+    areas,
+    cargando: cargandoAreas,
+    guardando: guardandoArea,
+    mostrarFormulario: mostrarFormularioArea,
+    setMostrarFormulario: setMostrarFormularioArea,
+    handleCrearArea,
+    handleEliminarArea,
+  } = useAreasConfig(isMaestro, localStorageKeys, mostrarMensaje)
+
+  const {
     slaParams,
     setSlaParams,
     backendItems,
@@ -61,7 +73,7 @@ export default function Organization({ user }) {
     <div className="max-w-7xl mx-auto">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-foreground">Configuración de la organización</h1>
-        <p className="text-muted text-sm mt-1">Información, marco regulatorio y términos de respuesta aplicables.</p>
+        <p className="text-muted text-sm mt-1">Información, áreas operativas, marco regulatorio y términos de respuesta aplicables.</p>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-6 mb-6">
@@ -81,6 +93,18 @@ export default function Organization({ user }) {
           guardando={guardandoMarco}
         />
       </div>
+
+      {/* Segmento de Áreas y Departamentos de la Organización */}
+      <OrganizationAreas
+        areas={areas}
+        cargando={cargandoAreas}
+        guardando={guardandoArea}
+        mostrarFormulario={mostrarFormularioArea}
+        onToggleFormulario={setMostrarFormularioArea}
+        onCrearArea={handleCrearArea}
+        onEliminarArea={handleEliminarArea}
+        isMaestro={isMaestro}
+      />
 
       {showFormDesigner && editingForm && (
         <FormDesigner

@@ -14,7 +14,7 @@ from app.schemas.sla_config import SUGERENCIAS_LEY_1755
 logger = logging.getLogger(__name__)
 
 class OrganizacionService:
-    """Servicio de gestión de organizaciones y alta de usuarios maestros (HU-18)."""
+    """Servicio de gestión de organizaciones y alta de usuarios maestros (HU-18 / HU-20)."""
 
     @classmethod
     def dar_alta_maestro(
@@ -69,19 +69,20 @@ class OrganizacionService:
             id_user = uuid.uuid4()
             ahora = datetime.now(timezone.utc)
             hashed_pwd = hash_password(password)
+            api_key = f"org_key_{uuid.uuid4().hex}"
 
             # Transacción atómica: Organización + Usuario Maestro + Configuración SLA inicial
             with db.begin():
-                # 2. Insertar Organización
+                # 2. Insertar Organización con API Key propia (HU-20)
                 db.execute(
                     text(
                         """
                         INSERT INTO organizacion (
                             id_organizacion, nombre_organizacion, segmento_industria,
-                            estado_vinculo_formulario, fecha_creacion
+                            estado_vinculo_formulario, api_key, fecha_creacion
                         )
                         VALUES (
-                            :id_org, :nombre_org, :segmento, 'PENDIENTE', :ahora
+                            :id_org, :nombre_org, :segmento, 'PENDIENTE', :api_key, :ahora
                         )
                         """
                     ),
@@ -89,6 +90,7 @@ class OrganizacionService:
                         "id_org": id_org,
                         "nombre_org": nombre_org,
                         "segmento": segmento,
+                        "api_key": api_key,
                         "ahora": ahora,
                     },
                 )
@@ -118,10 +120,8 @@ class OrganizacionService:
                 )
 
                 # 4. Sembrar configuraciones de SLA independientes para esta organización
-                # (Permite que cada organización modifique sus SLAs sin afectar a las demás)
                 for ticket_key, info in SUGERENCIAS_LEY_1755.items():
                     dias = info.get("dias_sugeridos", 15)
-                    # Normalizar a mayúsculas si es alias o usar clave canónica
                     db.execute(
                         text(
                             """
@@ -203,6 +203,7 @@ class OrganizacionService:
                     "nombre_organizacion": nombre_org,
                     "segmento_industria": segmento,
                     "estado_vinculo_formulario": "PENDIENTE",
+                    "api_key": api_key,
                     "fecha_creacion": ahora.isoformat(),
                 },
                 "usuario": {
@@ -237,7 +238,7 @@ class OrganizacionService:
                     """
                     SELECT id_organizacion, nombre_organizacion, segmento_industria,
                            id_formulario, estado_vinculo_formulario,
-                           entidades_regulatorias, entidad_regulatoria, fecha_creacion
+                           entidades_regulatorias, entidad_regulatoria, api_key, fecha_creacion
                     FROM organizacion
                     WHERE id_organizacion = :id_org
                     """
@@ -274,12 +275,106 @@ class OrganizacionService:
                 "estado_vinculo_formulario": org["estado_vinculo_formulario"],
                 "entidades_regulatorias": entidades_list,
                 "entidad_regulatoria": entidad_reg,
+                "api_key": org.get("api_key"),
                 "fecha_creacion": (
                     org["fecha_creacion"].isoformat()
                     if org["fecha_creacion"]
                     else None
                 ),
             }
+
+    @classmethod
+    def resolver_organizacion_por_api_key(cls, api_key: str) -> Optional[Dict[str, Any]]:
+        """Busca y valida una organización mediante su clave de acceso propia (HU-20 Tarea 2)."""
+        if not api_key or not str(api_key).strip():
+            return None
+
+        clave = str(api_key).strip()
+        with get_db() as db:
+            org = db.execute(
+                text(
+                    """
+                    SELECT id_organizacion, nombre_organizacion, segmento_industria,
+                           id_formulario, estado_vinculo_formulario,
+                           entidades_regulatorias, entidad_regulatoria, api_key, fecha_creacion
+                    FROM organizacion
+                    WHERE api_key = :api_key
+                    """
+                ),
+                {"api_key": clave},
+            ).mappings().first()
+
+            if not org:
+                return None
+
+            return dict(org)
+
+    @classmethod
+    def obtener_api_key(cls, id_organizacion: str, usuario: dict) -> Dict[str, Any]:
+        """Retorna la clave de acceso propia de la organización (requiere pertenecer a la org)."""
+        if not id_organizacion or not str(id_organizacion).strip():
+            raise ValueError("El parámetro 'id_organizacion' es obligatorio.")
+        exigir_misma_organizacion(id_organizacion, usuario)
+        with get_db() as db:
+            org = db.execute(
+                text(
+                    """
+                    SELECT id_organizacion, api_key
+                    FROM organizacion
+                    WHERE id_organizacion = :id_org
+                    """
+                ),
+                {"id_org": str(usuario["id_organizacion"])},
+            ).mappings().first()
+
+            if not org:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Organización no encontrada.",
+                )
+
+            api_key = org.get("api_key")
+            if not api_key:
+                api_key = f"org_key_{uuid.uuid4().hex}"
+                db.execute(
+                    text("UPDATE organizacion SET api_key = :api_key WHERE id_organizacion = :id_org"),
+                    {"api_key": api_key, "id_org": str(usuario["id_organizacion"])},
+                )
+                db.commit()
+
+            return {
+                "status": "success",
+                "message": "Clave de acceso obtenida exitosamente.",
+                "api_key": api_key,
+                "id_organizacion": str(org["id_organizacion"]),
+            }
+
+    @classmethod
+    def regenerar_api_key(cls, id_organizacion: str, usuario: dict) -> Dict[str, Any]:
+        """Regenera la clave de acceso propia de la organización (requiere rol MAESTRO)."""
+        if not id_organizacion or not str(id_organizacion).strip():
+            raise ValueError("El parámetro 'id_organizacion' es obligatorio.")
+        exigir_misma_organizacion(id_organizacion, usuario)
+        nueva_clave = f"org_key_{uuid.uuid4().hex}"
+        with get_db() as db:
+            db.execute(
+                text(
+                    """
+                    UPDATE organizacion
+                    SET api_key = :api_key
+                    WHERE id_organizacion = :id_org
+                    """
+                ),
+                {"api_key": nueva_clave, "id_org": str(usuario["id_organizacion"])},
+            )
+            db.commit()
+        logger.info(f"[OrganizacionService] Clave de acceso API regenerada para org {id_organizacion}")
+        return {
+            "status": "success",
+            "message": "Clave de acceso regenerada exitosamente.",
+            "api_key": nueva_clave,
+            "id_organizacion": str(usuario["id_organizacion"]),
+        }
 
     @classmethod
     def obtener_marco_regulatorio(cls, id_organizacion: str, usuario: dict) -> Dict[str, Any]:
@@ -307,7 +402,6 @@ class OrganizacionService:
 
         exigir_misma_organizacion(id_organizacion, usuario)
 
-        # Filtrar entidades válidas eliminando duplicados vacíos
         entidades_limpias = [
             str(e).strip() for e in (entidades or []) if e and str(e).strip()
         ]
@@ -345,4 +439,220 @@ class OrganizacionService:
             "entidades": entidades_limpias,
             "entidades_regulatorias": entidades_limpias,
             "entidad_regulatoria": entidad_principal,
+        }
+
+    @classmethod
+    def obtener_areas(cls, id_organizacion: str, usuario: Dict[str, Any]) -> list[Dict[str, Any]]:
+        if not id_organizacion or not str(id_organizacion).strip():
+            raise ValueError("El parámetro 'id_organizacion' es obligatorio.")
+        exigir_misma_organizacion(id_organizacion, usuario)
+
+        with get_db() as db:
+            org_row = db.execute(
+                text(
+                    """
+                    SELECT areas_inicializadas
+                    FROM organizacion
+                    WHERE id_organizacion = CAST(:id_org AS uuid)
+                    """
+                ),
+                {"id_org": str(id_organizacion)},
+            ).mappings().first()
+
+            filas = db.execute(
+                text(
+                    """
+                    SELECT id_area, id_organizacion, codigo, nombre, descripcion, activo, fecha_creacion
+                    FROM organizacion_area
+                    WHERE id_organizacion = CAST(:id_org AS uuid)
+                    ORDER BY fecha_creacion ASC
+                    """
+                ),
+                {"id_org": str(id_organizacion)},
+            ).mappings().all()
+
+            ya_inicializado = bool(org_row and org_row.get("areas_inicializadas"))
+
+            if not filas and not ya_inicializado:
+                # Sembrar áreas base por defecto para la organización únicamente la primera vez
+                areas_base = [
+                    ("GENERAL", "Atención General", "Área general para orientación y radicación inicial"),
+                    ("ATENCION_CLIENTE", "Servicio al Cliente", "Gestión y seguimiento de requerimientos ciudadanos"),
+                    ("FACTURACION", "Facturación y Cobranza", "Trámites de facturas, pagos y estados de cuenta"),
+                    ("GARANTIAS", "Garantías y Calidad", "Reclamaciones técnicas y garantías de productos"),
+                    ("OPERACIONES", "Operaciones y Logística", "Trazabilidad de envíos, logística y despacho"),
+                ]
+                for cod, nom, desc in areas_base:
+                    db.execute(
+                        text(
+                            """
+                            INSERT INTO organizacion_area (id_organizacion, codigo, nombre, descripcion, activo)
+                            VALUES (CAST(:id_org AS uuid), :codigo, :nombre, :descripcion, TRUE)
+                            ON CONFLICT (id_organizacion, codigo) DO NOTHING
+                            """
+                        ),
+                        {"id_org": str(id_organizacion), "codigo": cod, "nombre": nom, "descripcion": desc},
+                    )
+                db.execute(
+                    text(
+                        """
+                        UPDATE organizacion
+                        SET areas_inicializadas = TRUE
+                        WHERE id_organizacion = CAST(:id_org AS uuid)
+                        """
+                    ),
+                    {"id_org": str(id_organizacion)},
+                )
+                db.commit()
+
+                filas = db.execute(
+                    text(
+                        """
+                        SELECT id_area, id_organizacion, codigo, nombre, descripcion, activo, fecha_creacion
+                        FROM organizacion_area
+                        WHERE id_organizacion = CAST(:id_org AS uuid)
+                        ORDER BY fecha_creacion ASC
+                        """
+                    ),
+                    {"id_org": str(id_organizacion)},
+                ).mappings().all()
+
+        return [
+            {
+                "id_area": str(f["id_area"]),
+                "id_organizacion": str(f["id_organizacion"]),
+                "codigo": f["codigo"],
+                "nombre": f["nombre"],
+                "descripcion": f["descripcion"],
+                "activo": f["activo"],
+                "fecha_creacion": f["fecha_creacion"].isoformat() if f["fecha_creacion"] else None,
+            }
+            for f in filas
+        ]
+
+    @classmethod
+    def crear_area(
+        cls,
+        id_organizacion: str,
+        codigo: str,
+        nombre: str,
+        descripcion: Optional[str],
+        usuario: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        if not id_organizacion or not str(id_organizacion).strip():
+            raise ValueError("El parámetro 'id_organizacion' es obligatorio.")
+        exigir_misma_organizacion(id_organizacion, usuario)
+
+        cod_limpio = (codigo or "").strip().upper()
+        nom_limpio = (nombre or "").strip()
+        desc_limpia = (descripcion or "").strip() or None
+
+        if len(cod_limpio) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="El código del área debe tener al menos 2 caracteres.",
+            )
+        if len(nom_limpio) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="El nombre del área debe tener al menos 2 caracteres.",
+            )
+
+        with get_db() as db:
+            existente = db.execute(
+                text(
+                    """
+                    SELECT id_area FROM organizacion_area
+                    WHERE id_organizacion = CAST(:id_org AS uuid) AND codigo = :codigo
+                    """
+                ),
+                {"id_org": str(id_organizacion), "codigo": cod_limpio},
+            ).first()
+
+            if existente:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Ya existe un área con el código '{cod_limpio}' en esta organización.",
+                )
+
+            res = db.execute(
+                text(
+                    """
+                    INSERT INTO organizacion_area (id_organizacion, codigo, nombre, descripcion, activo)
+                    VALUES (CAST(:id_org AS uuid), :codigo, :nombre, :descripcion, TRUE)
+                    RETURNING id_area, id_organizacion, codigo, nombre, descripcion, activo, fecha_creacion
+                    """
+                ),
+                {
+                    "id_org": str(id_organizacion),
+                    "codigo": cod_limpio,
+                    "nombre": nom_limpio,
+                    "descripcion": desc_limpia,
+                },
+            ).mappings().first()
+            db.commit()
+
+        logger.info(f"[OrganizacionService] Nueva área '{cod_limpio}' creada para org {id_organizacion}.")
+
+        return {
+            "id_area": str(res["id_area"]),
+            "id_organizacion": str(res["id_organizacion"]),
+            "codigo": res["codigo"],
+            "nombre": res["nombre"],
+            "descripcion": res["descripcion"],
+            "activo": res["activo"],
+            "fecha_creacion": res["fecha_creacion"].isoformat() if res["fecha_creacion"] else None,
+        }
+
+    @classmethod
+    def eliminar_area(
+        cls,
+        id_organizacion: str,
+        id_area: str,
+        usuario: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        if not id_organizacion or not str(id_organizacion).strip():
+            raise ValueError("El parámetro 'id_organizacion' es obligatorio.")
+        exigir_misma_organizacion(id_organizacion, usuario)
+
+        with get_db() as db:
+            area = db.execute(
+                text(
+                    """
+                    SELECT id_area, codigo, nombre
+                    FROM organizacion_area
+                    WHERE id_organizacion = CAST(:id_org AS uuid)
+                      AND (CAST(id_area AS text) = :id_area OR codigo = :id_area)
+                    """
+                ),
+                {"id_org": str(id_organizacion), "id_area": str(id_area)},
+            ).mappings().first()
+
+            if not area:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="No se encontró el área especificada en esta organización.",
+                )
+
+            db.execute(
+                text(
+                    """
+                    DELETE FROM organizacion_area
+                    WHERE id_organizacion = CAST(:id_org AS uuid)
+                      AND id_area = :id_area
+                    """
+                ),
+                {"id_org": str(id_organizacion), "id_area": area["id_area"]},
+            )
+            db.commit()
+
+        logger.info(
+            f"[OrganizacionService] Área '{area['codigo']}' ({area['id_area']}) eliminada de la org {id_organizacion}."
+        )
+
+        return {
+            "status": "success",
+            "message": f"Área '{area['nombre']}' eliminada exitosamente.",
+            "id_area": str(area["id_area"]),
+            "codigo": area["codigo"],
         }

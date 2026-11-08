@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FiCheck } from 'react-icons/fi'
+
 
 import InboxHeader from './components/InboxHeader'
 import TicketDetail from './components/TicketDetail'
@@ -14,10 +14,13 @@ import { ENDPOINTS } from '../../services/endpoints'
 
 async function requestAssignedTicket(client) {
   try {
-    return await client.fetchQuery({
-      queryKey: ['pqrs', 'active'],
-      queryFn: () => withEncryptedVault(['pqrs', 'active'], fetchNextPQRFromDB, { isPinned: true }),
-    })
+    await client.invalidateQueries({ queryKey: ['pqrs', 'active'] })
+    const nextTicket = await fetchNextPQRFromDB()
+    if (nextTicket) {
+      await setEncryptedItem(['pqrs', 'active'], nextTicket, { isPinned: true })
+      client.setQueryData(['pqrs', 'active'], nextTicket)
+    }
+    return nextTicket
   } catch {
     return null
   }
@@ -74,9 +77,6 @@ function ToastNotificacion({ mensaje }) {
   if (!mensaje) return null
   return (
     <div className="fixed bottom-6 right-6 z-50 animate-fade-in-up flex items-center gap-3 bg-surface border border-success border-l-4 border-l-success shadow-lg rounded-lg p-4 max-w-sm">
-      <div className="w-8 h-8 rounded-full bg-success-soft flex items-center justify-center shrink-0">
-        <FiCheck className="text-success" />
-      </div>
       <p className="text-sm font-bold text-foreground">{mensaje}</p>
     </div>
   )

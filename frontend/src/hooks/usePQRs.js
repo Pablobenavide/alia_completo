@@ -71,7 +71,7 @@ export function normalizarTicketBackend(ticket) {
     ciudadano: ticket.nombre_ciudadano || ticket.ciudadano || 'Ciudadano Radicante',
     documento: ticket.documento || '',
     descripcion: ticket.sanitized_text || ticket.original_text || ticket.descripcion || 'Sin descripción.',
-    borradorIa: ticket.texto_respuesta || ticket.edited_text || ticket.ia_draft_text || ticket.borradorIa || '',
+    borradorIa: ticket.texto_actual || ticket.texto_respuesta || ticket.edited_text || ticket.ia_draft_text || ticket.borradorIa || '',
     fuentesConsultadas: ticket.fuentesConsultadas || ticket.fuentes_rag || [],
     assignedAt: new Date().toLocaleTimeString(),
   }
@@ -84,10 +84,18 @@ export async function fetchNextPQRFromDB() {
 
     if (!data) return null
 
-    // Cuando el backend devuelve la lista de tickets de la bandeja
-    if (Array.isArray(data.tickets) && data.tickets.length > 0) {
+    // Soportar lista en data.borradores o data.tickets
+    const lista = Array.isArray(data.borradores)
+      ? data.borradores
+      : Array.isArray(data.tickets)
+      ? data.tickets
+      : null
+
+    if (lista && lista.length > 0) {
       // Tomar la primera PQR pendiente de revisión
-      const pendiente = data.tickets.find((t) => t.estado_borrador !== 'APROBADO') || data.tickets[0]
+      const pendiente =
+        lista.find((t) => t.estado !== 'APROBADO' && t.estado_borrador !== 'APROBADO') ||
+        lista[0]
       return normalizarTicketBackend(pendiente)
     }
 

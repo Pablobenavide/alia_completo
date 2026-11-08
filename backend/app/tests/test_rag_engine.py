@@ -153,6 +153,101 @@ class TestRespuestaJsonLlM:
         with pytest.raises(ValueError):
             _parsear_respuesta_llm(response)
 
+    @pytest.mark.parametrize(
+        "variante",
+        ["no procedente", "no-procedente", "improcedente", "desfavorable", "rechazada", "rechazado"],
+    )
+    def test_normaliza_decision_no_procedente(self, variante):
+        payload = {
+            "decision": variante,
+            "resumen_reclamacion": "Reclamo por garantía vencida",
+            "respuesta_formal": "No ha lugar",
+            "accion_solucion": "Ninguna",
+            "aspectos_procedentes": "",
+            "aspectos_improcedentes": "Plazo expirado",
+        }
+        datos, decision = _parsear_respuesta_llm(json.dumps(payload))
+        assert decision == "no_procedente"
+        assert datos["decision"] == "no_procedente"
+        assert datos["aspectos_procedentes"] == ""
+
+    def test_corrige_parcial_a_no_procedente_cuando_aspectos_procedentes_es_negativo_o_vacio(self):
+        payload = {
+            "decision": "parcial",
+            "resumen_reclamacion": "Reclamo de dinero",
+            "respuesta_formal": "La garantía venció hace 6 meses.",
+            "accion_solucion": "No se realizará reembolso.",
+            "aspectos_procedentes": "Ninguno. El usuario no tiene la razón.",
+            "aspectos_improcedentes": "La garantía legal expiró.",
+        }
+        datos, decision = _parsear_respuesta_llm(json.dumps(payload))
+        assert decision == "no_procedente"
+        assert datos["decision"] == "no_procedente"
+        assert datos["aspectos_procedentes"] == ""
+        assert "expiró" in datos["aspectos_improcedentes"]
+
+    def test_corrige_parcial_a_no_procedente_cuando_es_solo_tramite_o_cortesia(self):
+        payload = {
+            "decision": "parcial",
+            "resumen_reclamacion": "Reclamo por no entrega de producto",
+            "respuesta_formal": "Se validó en sistema y el paquete fue entregado con firma.",
+            "accion_solucion": "No procede nuevo envío ni devolución.",
+            "aspectos_procedentes": "Se valida en sistema y se da respuesta formal al usuario.",
+            "aspectos_improcedentes": "El pedido ya fue entregado a satisfacción.",
+        }
+        datos, decision = _parsear_respuesta_llm(json.dumps(payload))
+        assert decision == "no_procedente"
+        assert datos["decision"] == "no_procedente"
+        assert datos["aspectos_procedentes"] == ""
+
+    def test_corrige_parcial_a_no_procedente_cuando_se_declara_rechazo_total(self):
+        payload = {
+            "decision": "parcial",
+            "resumen_reclamacion": "Cobro de comisión",
+            "respuesta_formal": "El usuario no tiene la razón. Se rechaza en su totalidad la solicitud.",
+            "accion_solucion": "No se realizará reintegro de dinero.",
+            "aspectos_procedentes": "Se aclaró la situación.",
+            "aspectos_improcedentes": "Cobro legítimo contractual.",
+        }
+        datos, decision = _parsear_respuesta_llm(json.dumps(payload))
+        assert decision == "no_procedente"
+        assert datos["decision"] == "no_procedente"
+        assert datos["aspectos_procedentes"] == ""
+
+    def test_extrae_json_con_texto_conversacional_adicional(self):
+        raw = """
+        Estimado analista, aquí tiene la resolución:
+        ```json
+        {
+            "decision": "no_procedente",
+            "resumen_reclamacion": "PQR de prueba",
+            "respuesta_formal": "Validación negativa",
+            "accion_solucion": "Sin acción",
+            "aspectos_procedentes": "",
+            "aspectos_improcedentes": "Rechazado"
+        }
+        ```
+        Quedo a su disposición.
+        """
+        datos, decision = _parsear_respuesta_llm(raw)
+        assert decision == "no_procedente"
+        assert datos["resumen_reclamacion"] == "PQR de prueba"
+
+    def test_preserva_decision_parcial_legitima_con_concesion_real(self):
+        payload = {
+            "decision": "parcial",
+            "resumen_reclamacion": "Pide cambio de prenda y pago de indemnización",
+            "respuesta_formal": "Se accede al cambio de la prenda pero se niega la indemnización.",
+            "accion_solucion": "Se autoriza la sustitución del producto en tienda.",
+            "aspectos_procedentes": "Se acepta el cambio del producto por garantía legal.",
+            "aspectos_improcedentes": "Se rechaza la solicitud de indemnización económica.",
+        }
+        datos, decision = _parsear_respuesta_llm(json.dumps(payload))
+        assert decision == "parcial"
+        assert datos["decision"] == "parcial"
+        assert "Se acepta el cambio" in datos["aspectos_procedentes"]
+        assert "Se rechaza" in datos["aspectos_improcedentes"]
+
 # Test 2: Búsqueda de contexto con resultados
 
 class TestBusquedaConResultados:

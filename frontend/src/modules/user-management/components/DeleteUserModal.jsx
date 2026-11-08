@@ -14,8 +14,8 @@ export default function DeleteUserModal({ usuario, onCerrar, onConfirmar }) {
           Se eliminará a <strong>{usuario.nombre}</strong> y se reasignarán sus tickets activos. Esta acción no se puede deshacer.
         </p>
         <div className="flex gap-3 justify-end">
-          <button onClick={onCerrar} className="px-4 py-2 text-foreground font-bold border border-border rounded-md hover:bg-neutral-soft text-sm transition-colors">Cancelar</button>
-          <button onClick={onConfirmar} className="px-4 py-2 bg-danger hover:bg-red-700 text-white rounded-md text-sm font-bold transition-colors">Eliminar usuario</button>
+          <button type="button" onClick={onCerrar} className="px-4 py-2 text-foreground font-bold border border-border rounded-md hover:bg-neutral-soft text-sm transition-colors">Cancelar</button>
+          <button type="button" onClick={onConfirmar} className="px-4 py-2 bg-danger hover:bg-red-700 text-white rounded-md text-sm font-bold transition-colors">Eliminar usuario</button>
         </div>
       </div>
     </div>

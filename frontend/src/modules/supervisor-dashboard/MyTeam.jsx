@@ -48,24 +48,50 @@ export default function MyTeam() {
           }
         }
 
-        const normalizados = equipoRaw.map((a) => {
-          const m = metricasPorAnalista.get(String(a.id_user))
-          return {
-            id: a.id_user,
-            name: a.full_name,
-            email: a.email,
+        let normalizados = []
+        if (equipoRaw.length > 0) {
+          normalizados = equipoRaw.map((a) => {
+            const m = metricasPorAnalista.get(String(a.id_user))
+            return {
+              id: a.id_user,
+              name: a.full_name,
+              email: a.email,
+              time: 'activo hoy',
+              load: m ? m.tickets_pendientes : 0,
+              review: m ? m.tickets_pendientes : 0,
+              tickets_solucionados: m ? m.tickets_solucionados : 0,
+              tickets_pendientes: m ? m.tickets_pendientes : 0,
+              tiempo_promedio_resolucion_dias: m ? m.tiempo_promedio_resolucion_dias : 0,
+              acierto_ia_porcentaje: m ? m.acierto_ia_porcentaje : 0,
+              activo: a.activo,
+            }
+          })
+        } else if (indData?.analistas && indData.analistas.length > 0) {
+          normalizados = indData.analistas.map((m) => ({
+            id: m.id_analista,
+            name: m.nombre_analista,
+            email: m.email_analista,
             time: 'activo hoy',
-            load: m ? m.tickets_pendientes : 0,
-            review: m ? m.tickets_pendientes : 0,
-            tickets_solucionados: m ? m.tickets_solucionados : 0,
-            tickets_pendientes: m ? m.tickets_pendientes : 0,
-            tiempo_promedio_resolucion_dias: m ? m.tiempo_promedio_resolucion_dias : 0,
-            acierto_ia_porcentaje: m ? m.acierto_ia_porcentaje : 0,
-            activo: a.activo,
-          }
-        })
+            load: m.tickets_pendientes || 0,
+            review: m.tickets_pendientes || 0,
+            tickets_solucionados: m.tickets_solucionados || 0,
+            tickets_pendientes: m.tickets_pendientes || 0,
+            tiempo_promedio_resolucion_dias: m.tiempo_promedio_resolucion_dias || 0,
+            acierto_ia_porcentaje: m.acierto_ia_porcentaje || 0,
+            activo: m.activo !== undefined ? m.activo : true,
+          }))
+        }
 
         setAnalistas(normalizados)
+
+        if (resMyTeam.status === 'rejected' && resIndicadores.status === 'rejected') {
+          const errMsg =
+            resMyTeam.reason?.response?.data?.detail ||
+            resIndicadores.reason?.response?.data?.detail ||
+            resMyTeam.reason?.message ||
+            'No fue posible cargar el equipo ni los indicadores.'
+          showToast(errMsg, 'error')
+        }
       })
       .catch((error) => {
         if (cancel) return

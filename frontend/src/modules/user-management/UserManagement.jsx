@@ -52,6 +52,8 @@ export default function UserManagement() {
     handleRolChange,
     confirmarCambioRol,
     handleRestablecerContrasena,
+    handleDeshabilitarUsuario,
+    handleEliminarUsuario,
     // Notificaciones
     toastMessage,
     toastType,
@@ -65,14 +67,14 @@ export default function UserManagement() {
         <DeleteUserModal
           usuario={actionUser}
           onCerrar={closeActionModal}
-          onConfirmar={() => confirmAction('El backend aún no dispone de un servicio para eliminar usuarios.')}
+          onConfirmar={handleEliminarUsuario}
         />
       )}
       {actionType === 'deshabilitar' && (
         <DisableUserModal
           usuario={actionUser}
           onCerrar={closeActionModal}
-          onConfirmar={() => confirmAction('El backend aún no dispone de un servicio para deshabilitar usuarios.')}
+          onConfirmar={handleDeshabilitarUsuario}
         />
       )}
       {actionType === 'password' && (

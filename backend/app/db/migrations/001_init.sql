@@ -106,7 +106,7 @@ CREATE TABLE audit_log (
                             'RECEIVED', 'RAG_SEARCH', 'LLM_GENERATED', 'DRAFT_SAVED',
                             'ASSIGNED', 'APPROVED', 'USER_CREATED', 'USER_DISABLED',
                             'USER_ROLE_CHANGED', 'PASSWORD_RESET', 'ALERT_SENT',
-                            'DEADLINE_ESCALATED'
+                            'DEADLINE_ESCALATED', 'PII_FILTERED', 'SENSITIVE_DATA_BLOCKED', 'PII_BLOCKED', 'LLM_RETRY', 'LLM_FAILED'
                         )),
     performed_by        TEXT NOT NULL,
     timestamp_event     TIMESTAMPTZ NOT NULL DEFAULT now()

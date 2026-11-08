@@ -50,7 +50,7 @@ async function fetchCurrentUserFromDB() {
 // Consulta detalle de un usuario específico.
 async function fetchUserDetailFromDB(userId) {
   try {
-    const { data } = await apiClient.get(`/usuarios/${userId}`)
+    const { data } = await apiClient.get(ENDPOINTS.usuarios.obtener(userId))
     return data
   } catch {
     return {
@@ -140,7 +140,7 @@ export function useUpdateUser() {
   return useMutation({
     mutationFn: async (updatedPayload) => {
       try {
-        const { data } = await apiClient.put(`/usuarios/${updatedPayload.id}`, updatedPayload)
+        const { data } = await apiClient.put(ENDPOINTS.usuarios.actualizar(updatedPayload.id), updatedPayload)
         return data || updatedPayload
       } catch {
         return updatedPayload

@@ -4,6 +4,7 @@ from time import perf_counter
 from app.core.events.events import PQRSanitizedEvent, DraftGeneratedEvent
 from app.core.events.event_bus import get_event_bus
 from app.modules.rag.service import RAGOrchestrationService
+from app.modules.persistence.service import PersistenciaService
 
 logger = logging.getLogger(__name__)
 
@@ -15,14 +16,43 @@ MAPEO_TICKET_TYPES = {
 }
 
 async def handle_pqr_sanitized_rag(event: PQRSanitizedEvent) -> None:
-    """Manejador del evento PQRSanitizedEvent en el Motor RAG."""
+    """
+    Manejador del evento PQRSanitizedEvent en el Motor RAG.
+    Registra RAG_SEARCH en el historial, recupera contexto, ensambla prompt con sanitización
+    y aislamiento estricto, invoca al LLM y publica DraftGeneratedEvent con telemetría de tokens.
+    """
     logger.info(
         f"[Motor RAG] Iniciando búsqueda y generación para PQR {event.tracking_number} (Org: {event.id_organizacion})"
     )
 
+    # HU-21 Tarea 6: Registrar evento de búsqueda RAG en el historial / auditoría
+    try:
+        try:
+            await asyncio.to_thread(
+                PersistenciaService.registrar_auditoria,
+                id_pqr=event.id_pqr,
+                action="RAG_SEARCH",
+                performed_by="MOTOR_RAG",
+            )
+        except RuntimeError:
+            PersistenciaService.registrar_auditoria(
+                id_pqr=event.id_pqr,
+                action="RAG_SEARCH",
+                performed_by="MOTOR_RAG",
+            )
+    except Exception as ex_audit:
+        logger.warning(f"[Motor RAG] Advertencia al registrar RAG_SEARCH en auditoría: {ex_audit}")
+
     tipo_solicitud = MAPEO_TICKET_TYPES.get(event.ticket_type, "peticion")
-    service = await asyncio.to_thread(RAGOrchestrationService)
+    try:
+        service = await asyncio.to_thread(RAGOrchestrationService)
+    except RuntimeError:
+        service = RAGOrchestrationService()
     started_at = perf_counter()
+
+    vars_sis = event.variables_sistema or {}
+    cedula_sol = vars_sis.get("cedula_solicitante") or vars_sis.get("cedula")
+    email_sol = vars_sis.get("correo_solicitante") or vars_sis.get("email")
 
     resultado = await service.generar_borrador_respuesta(
         texto_pqr=event.sanitized_text,
@@ -32,6 +62,8 @@ async def handle_pqr_sanitized_rag(event: PQRSanitizedEvent) -> None:
         variables_sistema=event.variables_sistema,
         external_reference=event.external_reference,
         tracking_number=event.tracking_number,
+        cedula=cedula_sol,
+        email=email_sol,
     )
 
     decision = resultado.metadata_generacion["decision"]
@@ -43,8 +75,11 @@ async def handle_pqr_sanitized_rag(event: PQRSanitizedEvent) -> None:
 
     logger.info(
         f"[Motor RAG] Borrador generado para PQR {event.tracking_number}: "
-        f"Decisión={decision}, Tokens In={tokens_in}, Tokens Out={tokens_out}"
+        f"Decisión={decision}, Tokens In={tokens_in}, Tokens Out={tokens_out}, Latencia={latency_ms}ms"
     )
+
+    from app.modules.rag.retriever import serializar_fuentes_rag
+    fuentes_rag = serializar_fuentes_rag(resultado.contexto_utilizado)
 
     bus = get_event_bus()
     draft_event = DraftGeneratedEvent(
@@ -58,5 +93,6 @@ async def handle_pqr_sanitized_rag(event: PQRSanitizedEvent) -> None:
         latency_ms=latency_ms,
         ai_model_version=modelo,
         advertencias=resultado.advertencias,
+        fuentes_rag=fuentes_rag,
     )
     await bus.publish_now(draft_event)

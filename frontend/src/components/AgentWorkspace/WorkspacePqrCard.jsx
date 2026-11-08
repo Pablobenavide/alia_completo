@@ -139,7 +139,7 @@ export default function WorkspacePqrCard({
                   <FiFileText className="text-primary text-xs" />
                   <span className="truncate">{fuente.titulo}</span>
                 </div>
-                <p className="text-[11px] text-muted line-clamp-2 italic">"{fuente.cita}"</p>
+                <p className="text-[11px] text-muted line-clamp-2 italic">"{fuente.cita || fuente.texto}"</p>
               </div>
             ))}
           </div>

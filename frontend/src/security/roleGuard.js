@@ -24,7 +24,7 @@ export const RUTAS_POR_ROL = {
     '/permisos',
     '/seguridad',
   ],
-  [ROLES.SUPERVISOR]: ['/dashboard', '/analisis', '/tickets', '/team'],
+  [ROLES.SUPERVISOR]: ['/dashboard', '/analisis', '/tickets', '/team', '/equipo'],
   [ROLES.ANALISTA]: ['/bandeja', '/historial'],
 }
 

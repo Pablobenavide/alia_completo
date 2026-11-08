@@ -74,21 +74,39 @@ class SmartRetriever:
 
         top_k = top_k or self._top_k_marco
 
-        # Verificar que la colección existe
+        # Verificar que la colección existe en ChromaDB; si no, inicializarla automáticamente con el corpus oficial
         if not self._collection_manager.marco_collection_exists(id_marco_normativo):
             logger.warning(
-                f"Marco normativo '{id_marco_normativo}' no encontrado en ChromaDB"
+                f"Marco normativo '{id_marco_normativo}' no encontrado en ChromaDB. Intentando carga automática inicial..."
             )
-            return []
+            try:
+                from app.modules.knowledge.regulatory.ingestion_service import NormativaIngestionService
+                from app.modules.knowledge.regulatory.batch_loader import BatchLoader
+                ingest_service = NormativaIngestionService()
+                pipeline_res = ingest_service.run_pipeline(strict_validation=False)
+                loader = BatchLoader(collection_manager=self._collection_manager)
+                loader.load_marco_normativo(id_marco_normativo, pipeline_res["nodes"])
+                logger.info(f"Marco normativo '{id_marco_normativo}' cargado exitosamente en ChromaDB.")
+            except Exception as ex_load:
+                logger.error(f"Fallo al cargar automáticamente el marco normativo '{id_marco_normativo}': {ex_load}")
+                return []
 
         collection = self._collection_manager.get_or_create_marco_collection(
             id_marco_normativo
         )
 
+        # La normativa legal nacional (SIC, Ley 1480 Estatuto del Consumidor, Ley 1581) aplica transversalmente.
+        # Solo se aplica filtro de área si el código corresponde explícitamente a un área de la SIC (ej. 'SIC-PC').
+        filtro_dept_marco = (
+            department_code
+            if department_code and str(department_code).strip().upper().startswith("SIC-")
+            else None
+        )
+
         return self._query_collection(
             collection=collection,
             query_text=query_text,
-            department_code=department_code,
+            department_code=filtro_dept_marco,
             ticket_type=ticket_type,
             top_k=top_k,
             source_label="marco_normativo",
@@ -120,14 +138,37 @@ class SmartRetriever:
             )
             return []
 
-        return self._query_collection(
-            collection=collection,
-            query_text=query_text,
-            department_code=department_code,
-            ticket_type=ticket_type,
-            top_k=top_k,
-            source_label="base_conocimiento",
-        )
+        # 1. Buscar primero con el filtro específico de departamento si fue proporcionado
+        results: list[dict] = []
+        if department_code:
+            results = self._query_collection(
+                collection=collection,
+                query_text=query_text,
+                department_code=department_code,
+                ticket_type=ticket_type,
+                top_k=top_k,
+                source_label="base_conocimiento",
+            )
+
+        # 2. Si no hay suficientes fragmentos específicos, complementar con documentación transversal/general de la empresa
+        if len(results) < top_k:
+            results_generales = self._query_collection(
+                collection=collection,
+                query_text=query_text,
+                department_code=None,
+                ticket_type=ticket_type,
+                top_k=top_k,
+                source_label="base_conocimiento",
+            )
+            vistos = {r.get("node_id") for r in results if r.get("node_id")}
+            for r in results_generales:
+                if r.get("node_id") not in vistos:
+                    results.append(r)
+                    vistos.add(r.get("node_id"))
+                    if len(results) >= top_k:
+                        break
+
+        return results[:top_k]
 
     def retrieve_combined(
         self,

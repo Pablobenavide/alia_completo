@@ -21,6 +21,8 @@ MATRIZ_PERMISOS = {
             "pqrs:editar",
             "pqrs:aprobar",
             "ia:consultar_contexto",
+            "tickets:buscar",
+            "trazabilidad:completa",
         }
     ),
     Rol.SUPERVISOR: frozenset(
@@ -31,6 +33,8 @@ MATRIZ_PERMISOS = {
             "seguridad:restablecer_analistas",
             "calidad:auditar_borradores",
             "ia:consultar_contexto",
+            "tickets:buscar",
+            "trazabilidad:completa",
         }
     ),
     Rol.ANALISTA: frozenset(
@@ -40,6 +44,7 @@ MATRIZ_PERMISOS = {
             "pqrs:editar",
             "pqrs:aprobar",
             "ia:consultar_contexto",
+            "tickets:buscar",
         }
     ),
 }
@@ -63,6 +68,8 @@ NOMBRES_PERMISOS = {
     "pqrs:editar": "Editar y sanitizar respuestas",
     "pqrs:aprobar": "Aprobar y guardar respuestas definitivas",
     "ia:consultar_contexto": "Consultar contexto para la atención de PQRS",
+    "tickets:buscar": "Buscar PQRS por número de ticket o radicado",
+    "trazabilidad:completa": "Consultar línea de tiempo completa de trazabilidad",
 }
 
 def permisos_de_rol(rol: str) -> frozenset[str]:

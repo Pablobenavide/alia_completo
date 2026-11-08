@@ -61,7 +61,12 @@ export function useKnowledge({ idOrganization }) {
   const obtenerDocumentos = useCallback(async () => {
     if (!idOrganization) throw new Error('La sesión no contiene una organización válida.')
     const resultado = await listarDocumentosOrganization(idOrganization)
-    return (resultado.documentos || []).map((documento) => ({
+    const lista = Array.isArray(resultado?.documentos)
+      ? resultado.documentos
+      : Array.isArray(resultado)
+      ? resultado
+      : []
+    return lista.map((documento) => ({
       id: documento.nombre_archivo,
       nombre: documento.nombre_archivo,
       departmentCode: documento.department_code,

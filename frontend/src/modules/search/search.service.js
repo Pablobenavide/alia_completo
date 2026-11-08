@@ -1,14 +1,30 @@
+import apiClient from '../../services/apiClient'
 import { ENDPOINTS } from '../../services/endpoints'
 
-// Servicio de búsqueda y trazabilidad de radicados.
-//
-// TODO(backend): conectar contra el API REST (FastAPI) usando `apiClient`:
-//   import apiClient from '../../services/apiClient'
-//   export const buscarTicket = (radicado) => apiClient.get(ENDPOINTS.tickets.detalle(radicado))
-//   export const getHistorial = () => apiClient.get(ENDPOINTS.tickets.historial)
-//   export const getTicketDetail = (id) => apiClient.get(ENDPOINTS.tickets.detalle(id))
-//
-// No existe un endpoint de tickets; las pantallas mantienen sus controles y
-// muestran un estado pendiente sin fabricar resultados.
+// Servicio de búsqueda y trazabilidad de radicados (conectado al API REST).
+export async function buscarTicket(radicado) {
+  const { data } = await apiClient.get(ENDPOINTS.tickets.detalle(radicado))
+  return data
+}
 
-export default { ENDPOINTS }
+export async function getHistorial(radicado) {
+  const { data } = await apiClient.get(ENDPOINTS.tickets.historial(radicado))
+  return data
+}
+
+export async function getTicketDetail(id) {
+  const { data } = await apiClient.get(ENDPOINTS.tickets.detalle(id))
+  return data
+}
+
+export async function listarTickets(params = {}) {
+  const { data } = await apiClient.get(ENDPOINTS.tickets.listar, { params })
+  return data
+}
+
+export default {
+  buscarTicket,
+  getHistorial,
+  getTicketDetail,
+  listarTickets,
+}

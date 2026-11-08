@@ -11,6 +11,7 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - pqr_postgres_data:/var/lib/postgresql/data
+      - ./backend/app/db/docker_init:/docker-entrypoint-initdb.d:ro
 
   pgadmin:
     image: dpage/pgadmin4

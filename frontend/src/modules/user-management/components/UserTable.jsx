@@ -1,4 +1,4 @@
-import { FiLock, FiAlertTriangle, FiTrash2 } from 'react-icons/fi'
+import { FiLock, FiAlertTriangle, FiTrash2, FiCheckCircle } from 'react-icons/fi'
 
 export default function UserTable({ usuarios, onAccion, onCambiarRol }) {
   return (
@@ -57,8 +57,14 @@ export default function UserTable({ usuarios, onAccion, onCambiarRol }) {
                   <button type="button" onClick={() => onAccion(u, 'password')} aria-label={`Cambiar contraseña de ${u.nombre}`} className="hover:text-primary transition-colors" title="Cambiar contraseña">
                     <FiLock size={16} />
                   </button>
-                  <button type="button" onClick={() => onAccion(u, 'deshabilitar')} aria-label={`Deshabilitar a ${u.nombre}`} className="hover:text-warning transition-colors" title="Deshabilitar">
-                    <FiAlertTriangle size={16} />
+                  <button
+                    type="button"
+                    onClick={() => onAccion(u, 'deshabilitar')}
+                    aria-label={u.estado === 'Inactivo' ? `Habilitar a ${u.nombre}` : `Deshabilitar a ${u.nombre}`}
+                    className={`${u.estado === 'Inactivo' ? 'hover:text-success' : 'hover:text-warning'} transition-colors`}
+                    title={u.estado === 'Inactivo' ? 'Habilitar' : 'Deshabilitar'}
+                  >
+                    {u.estado === 'Inactivo' ? <FiCheckCircle size={16} /> : <FiAlertTriangle size={16} />}
                   </button>
                   <button type="button" onClick={() => onAccion(u, 'eliminar')} aria-label={`Eliminar a ${u.nombre}`} className="hover:text-danger transition-colors" title="Eliminar">
                     <FiTrash2 size={16} />

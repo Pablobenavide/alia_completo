@@ -1,27 +1,52 @@
-// API REST endpoints grouped by resource
 export const ENDPOINTS = {
   auth: {
     login: '/auth/login',
-    logout: '/auth/logout',
     refresh: '/auth/refresh',
+    logout: '/auth/logout',
     me: '/auth/me',
-    resetPassword: '/auth/restablecer-contrasena',
+    forgotPassword: '/auth/forgot-password',
+    resetPassword: '/auth/reset-password',
   },
   usuarios: {
+    listar: '/users',
     crear: '/users',
-    analistas: '/users/analistas',
+    obtener: (id) => `/users/${id}`,
+    actualizar: (id) => `/users/${id}`,
+    cambiarEstado: (id) => `/users/${id}/estado`,
+    deshabilitar: (id) => `/users/${id}/deshabilitar`,
+    eliminar: (id) => `/users/${id}`,
     supervisores: '/users/supervisores',
+    analistas: '/users/analistas',
     asignarSupervisor: (id) => `/users/${id}/supervisor`,
+    restablecerContrasena: (id) => `/users/${id}/restablecer-contrasena`,
     miEquipo: '/users/mi-equipo',
-    restablecerContrasena: (id) => `/users/${id}/password`,
+    historialAsignacion: (id) => `/users/${id}/historial-asignacion`,
+    historialPassword: (id) => `/users/${id}/historial-password`,
+  },
+  pqr: {
+    listar: '/tickets',
+    crear: '/recepcion/pqr',
+    obtener: (id) => `/tickets/${id}`,
+    actualizar: (id) => `/tickets/${id}`,
+    cambiarEstado: (id) => `/tickets/${id}/status`,
+    historial: (id) => (id ? `/tickets/${id}/historial` : '/tickets/historial'),
+    asignar: (id) => `/tickets/${id}/assign`,
   },
   tickets: {
-    listar: '/tickets',
+    bandeja: '/review/borradores',
+    guardarEdicion: (id) => `/review/respuestas/${id}/edicion`,
+    enviarRespuesta: (id) => `/review/respuestas/${id}/enviar`,
+    aprobar: (id) => `/review/respuestas/${id}/aprobar`,
     detalle: (id) => `/tickets/${id}`,
-    bandeja: '/intake/bandeja',
-    historial: '/tickets/historial',
-    aprobar: (idResponse) => `/intake/respuestas/${idResponse}/aprobar`,
-    guardarEdicion: (idResponse) => `/intake/respuestas/${idResponse}/edicion`,
+    historial: (id) => (id ? `/tickets/${id}/historial` : '/tickets/historial'),
+    listar: '/tickets',
+  },
+  knowledge: {
+    documentos: (idOrganization) => `/knowledge/organizacion/${idOrganization}/documentos`,
+    cargar: '/knowledge/organizacion/documento/cargar',
+    eliminar: (idOrganization, nombreArchivo) => `/knowledge/organizacion/${idOrganization}/documento/${encodeURIComponent(nombreArchivo)}`,
+    cambiarEstado: (idOrganization, nombreArchivo) => `/knowledge/organizacion/${idOrganization}/documento/${encodeURIComponent(nombreArchivo)}/estado`,
+    estadisticas: (idOrganization) => `/knowledge/organizacion/${idOrganization}/estadisticas`,
   },
   conocimiento: {
     documentos: (idOrganization) => `/knowledge/organizacion/${idOrganization}/documentos`,
@@ -30,15 +55,21 @@ export const ENDPOINTS = {
     cambiarEstado: (idOrganization, nombreArchivo) => `/knowledge/organizacion/${idOrganization}/documento/${encodeURIComponent(nombreArchivo)}/estado`,
     estadisticas: (idOrganization) => `/knowledge/organizacion/${idOrganization}/estadisticas`,
   },
-  plantillas: {
+  templates: {
+    listar: '/templates',
     crear: '/templates',
     porOrganization: (idOrganization) => `/templates/organizacion/${idOrganization}`,
+    obtener: (id) => `/templates/${id}`,
     actualizar: (id) => `/templates/${id}`,
     eliminar: (id) => `/templates/${id}`,
   },
-  rag: {
-    buscarContexto: '/knowledge-base/buscar-contexto',
-    generarBorrador: '/knowledge-base/generar-borrador',
+  plantillas: {
+    listar: '/templates',
+    crear: '/templates',
+    porOrganization: (idOrganization) => `/templates/organizacion/${idOrganization}`,
+    obtener: (id) => `/templates/${id}`,
+    actualizar: (id) => `/templates/${id}`,
+    eliminar: (id) => `/templates/${id}`,
   },
   sla: {
     configuracion: '/sla-config',
@@ -47,11 +78,24 @@ export const ENDPOINTS = {
   dashboard: {
     indicadoresMaestro: '/dashboard/maestro/indicadores',
     indicadoresSupervisor: '/dashboard/supervisor/indicadores',
+    resumen: '/dashboard/maestro/indicadores',
+    comparativoEquipos: '/dashboard/supervisor/indicadores',
   },
   organizaciones: {
     me: '/organizations/me',
     marcoRegulatorio: '/organizations/me/regulatory-framework',
     marcoRegulatorioPorId: (id) => `/organizations/${id}/regulatory-framework`,
+    areas: '/organizations/me/areas',
+    crearArea: '/organizations/me/areas',
+    eliminarArea: (idArea) => `/organizations/me/areas/${idArea}`,
+  },
+  metricas: {
+    agregadas: '/metrics/llm/agregadas',
+    borrador: (idDraft) => `/metrics/llm/borrador/${idDraft}`,
+    validarUnicidad: '/metrics/llm/validar-unicidad',
+  },
+  auditoria: {
+    ia: '/metrics/llm/agregadas',
   },
 }
 

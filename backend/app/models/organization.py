@@ -18,6 +18,7 @@ class Organizacion(Base):
     )
     entidades_regulatorias = Column(JSONB, nullable=True, default=list)
     entidad_regulatoria = Column(Text, nullable=True)
+    api_key = Column(Text, unique=True, nullable=True, index=True)
     fecha_creacion = Column(
         DateTime(timezone=True),
         nullable=False,

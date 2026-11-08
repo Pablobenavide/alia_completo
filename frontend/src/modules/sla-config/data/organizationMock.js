@@ -74,8 +74,42 @@ export const PARAMETROS_SLA = [
   },
 ]
 
+export const AREAS_POR_DEFECTO = [
+  {
+    codigo: 'GENERAL',
+    nombre: 'Atención General',
+    descripcion: 'Área general para orientación y radicación inicial',
+    activo: true,
+  },
+  {
+    codigo: 'ATENCION_CLIENTE',
+    nombre: 'Servicio al Cliente',
+    descripcion: 'Gestión y seguimiento de requerimientos ciudadanos',
+    activo: true,
+  },
+  {
+    codigo: 'FACTURACION',
+    nombre: 'Facturación y Cobranza',
+    descripcion: 'Trámites de facturas, pagos y estados de cuenta',
+    activo: true,
+  },
+  {
+    codigo: 'GARANTIAS',
+    nombre: 'Garantías y Calidad',
+    descripcion: 'Reclamaciones técnicas y garantías de productos',
+    activo: true,
+  },
+  {
+    codigo: 'OPERACIONES',
+    nombre: 'Operaciones y Logística',
+    descripcion: 'Trazabilidad de envíos, logística y despacho',
+    activo: true,
+  },
+]
+
 export const clavesLocalStorage = (idOrganization) => ({
   formulario: `pqr-form-${idOrganization}`,
   sla: `pqr-sla-${idOrganization}`,
   marcoRegulatorio: `pqr-marco-regulatorio-${idOrganization}`,
+  areas: `pqr-areas-${idOrganization}`,
 })

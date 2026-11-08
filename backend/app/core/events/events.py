@@ -56,6 +56,7 @@ class DraftGeneratedEvent(BaseEvent):
     latency_ms: int = 0
     ai_model_version: str = "unknown"
     advertencias: List[str] = field(default_factory=list)
+    fuentes_rag: List[Dict[str, Any]] = field(default_factory=list)
 
 @dataclass
 class PQRAssignedEvent(BaseEvent):

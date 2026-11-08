@@ -52,8 +52,47 @@ export function useSlaConfig(isMaestro, localStorageKeys, mostrarMensaje) {
   }, [isMaestro, localStorageKeys.sla])
 
   useEffect(() => {
-    cargarDatosSla()
-  }, [cargarDatosSla])
+    let activo = true
+
+    async function sincronizar() {
+      if (!isMaestro) return
+
+      try {
+        const data = await obtenerSla()
+        if (!activo) return
+        if (data?.valores) {
+          setSlaParams((prev) => ({
+            ...prev,
+            ...data.valores,
+          }))
+          localStorage.setItem(localStorageKeys.sla, JSON.stringify(data.valores))
+        }
+        if (data?.items) {
+          setBackendItems(data.items)
+        }
+      } catch (err) {
+        console.warn('No se pudo conectar con el endpoint de SLA en backend, usando almacenamiento local:', err)
+      }
+
+      try {
+        if (activo) setCargandoHistorial(true)
+        const dataHistorial = await obtenerHistorialSla()
+        if (!activo) return
+        if (Array.isArray(dataHistorial)) {
+          setHistorial(dataHistorial)
+        }
+      } catch (err) {
+        console.warn('No se pudo cargar el historial de SLA:', err)
+      } finally {
+        if (activo) setCargandoHistorial(false)
+      }
+    }
+
+    sincronizar()
+    return () => {
+      activo = false
+    }
+  }, [isMaestro, localStorageKeys.sla])
 
   const handleSaveSla = async () => {
     if (!isMaestro) {

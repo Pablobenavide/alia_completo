@@ -23,7 +23,7 @@ class Settings(BaseSettings):
 
     llm_provider: str
     llm_api_key: str
-    llm_model: str
+    llm_model: str = "gpt-4o"
     embedding_model: str
 
     jwt_secret_key: str = Field(min_length=32)
@@ -36,6 +36,15 @@ class Settings(BaseSettings):
     event_worker_poll_interval_seconds: float = Field(default=0.5, gt=0)
     event_worker_max_attempts: int = Field(default=5, ge=1, le=20)
     llm_timeout_seconds: float = Field(default=120, gt=0, le=600)
+    llm_max_retries: int = Field(default=3, ge=1, le=10)
+
+    # Configuración de integración con Módulo PQRS
+    pqrs_api_base_url: str = Field(default="http://localhost:8000")
+    pqrs_service_token: str | None = None
+    pqrs_polling_interval_seconds: float = Field(default=30.0, gt=0)
+    pqrs_polling_enabled: bool = False
+    pqrs_http_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
+    pqrs_http_max_retries: int = Field(default=3, ge=0, le=10)
 
     @property
     def database_url(self) -> str:

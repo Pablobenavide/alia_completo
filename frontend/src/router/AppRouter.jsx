@@ -59,6 +59,7 @@ export default function AppRouter({ user, setUser }) {
             <Route path="bandeja" element={proteger('/bandeja', <ReviewInbox />)} />
             <Route path="workspace" element={proteger('/bandeja', <AgentWorkspace />)} />
             <Route path="analisis" element={proteger('/analisis', <ClaimsAnalysis />)} />
+            <Route path="team" element={proteger('/team', <MyTeam />)} />
             <Route path="equipo" element={proteger('/team', <MyTeam />)} />
             <Route path="historial" element={proteger('/historial', <AnalystHistory user={user} />)} />
             <Route path="marco-regulatorio" element={proteger('/regulatory-framework', <RegulatoryFramework />)} />

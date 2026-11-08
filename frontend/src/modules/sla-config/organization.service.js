@@ -22,8 +22,33 @@ export async function guardarRegulatoryFramework(entidades, entidadRegulatoria =
   return response.data
 }
 
+// Obtiene la lista de áreas o departamentos de la organización.
+export async function obtenerAreas() {
+  const response = await apiClient.get(ENDPOINTS.organizaciones.areas)
+  return response.data
+}
+
+// Crea una nueva área o departamento en la organización.
+export async function crearArea({ codigo, nombre, descripcion }) {
+  const response = await apiClient.post(ENDPOINTS.organizaciones.crearArea, {
+    codigo,
+    nombre,
+    descripcion,
+  })
+  return response.data
+}
+
+// Elimina un área o departamento de la organización.
+export async function eliminarArea(idArea) {
+  const response = await apiClient.delete(ENDPOINTS.organizaciones.eliminarArea(idArea))
+  return response.data
+}
+
 export default {
   obtenerMiOrganization,
   obtenerRegulatoryFramework,
   guardarRegulatoryFramework,
+  obtenerAreas,
+  crearArea,
+  eliminarArea,
 }

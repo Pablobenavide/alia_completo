@@ -146,6 +146,46 @@ def crear_usuario(
         ),
     }
 
+@router.get("", summary="Listar todos los usuarios de la organización")
+@router.get("/", include_in_schema=False)
+def listar_todos_los_usuarios(usuario: dict = Depends(obtener_usuario_actual)):
+    exigir_rol(usuario, "MAESTRO")
+    with get_db() as db:
+        usuarios = db.execute(
+            text(
+                """
+                SELECT u.id_user, u.full_name, u.email, u.role, u.activo,
+                       u.supervisor_asignado AS id_supervisor,
+                       s.full_name AS nombre_supervisor,
+                       u.fecha_creacion
+                FROM usuario_sistema u
+                LEFT JOIN usuario_sistema s ON u.supervisor_asignado = s.id_user
+                WHERE u.id_organizacion = :id_organizacion
+                ORDER BY u.fecha_creacion DESC
+                """
+            ),
+            {"id_organizacion": usuario["id_organizacion"]},
+        ).mappings().all()
+    return [
+        {
+            "id": str(u["id_user"]),
+            "id_user": str(u["id_user"]),
+            "nombre": u["full_name"],
+            "full_name": u["full_name"],
+            "email": u["email"],
+            "rol": u["role"],
+            "role": u["role"],
+            "activo": u["activo"],
+            "estado": "Activo" if u["activo"] else "Inactivo",
+            "supervisorId": str(u["id_supervisor"]) if u["id_supervisor"] else None,
+            "id_supervisor": str(u["id_supervisor"]) if u["id_supervisor"] else None,
+            "supervisor": u["nombre_supervisor"] or "—",
+            "nombre_supervisor": u["nombre_supervisor"],
+            "fecha_creacion": u["fecha_creacion"].isoformat() if u["fecha_creacion"] else None,
+        }
+        for u in usuarios
+    ]
+
 @router.get("/analistas")
 def listar_analistas(usuario: dict = Depends(obtener_usuario_actual)):
     exigir_rol(usuario, "MAESTRO")
@@ -169,17 +209,21 @@ def listar_analistas(usuario: dict = Depends(obtener_usuario_actual)):
     return [dict(analista) for analista in analistas]
 
 @router.get("/supervisores")
-def listar_supervisores(usuario: dict = Depends(obtener_usuario_actual)):
+def listar_supervisores(
+    todos: bool = False,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
     exigir_rol(usuario, "MAESTRO")
+    condicion_activo = "" if todos else "AND activo = TRUE"
     with get_db() as db:
         supervisores = db.execute(
             text(
-                """
-                SELECT id_user, full_name, email
+                f"""
+                SELECT id_user, full_name, email, activo
                 FROM usuario_sistema
                 WHERE id_organizacion = :id_organizacion
                   AND role = 'SUPERVISOR'
-                  AND activo = TRUE
+                  {condicion_activo}
                 ORDER BY full_name
                 """
             ),
@@ -379,6 +423,48 @@ def listar_mi_equipo(usuario: dict = Depends(obtener_usuario_actual)):
         ).mappings().all()
     return [dict(analista) for analista in analistas]
 
+@router.get("/{id_usuario}", summary="Obtener detalle de un usuario")
+def obtener_usuario_por_id(
+    id_usuario: str,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    with get_db() as db:
+        u = db.execute(
+            text(
+                """
+                SELECT u.id_user, u.full_name, u.email, u.role, u.activo,
+                       u.supervisor_asignado AS id_supervisor,
+                       s.full_name AS nombre_supervisor,
+                       u.fecha_creacion
+                FROM usuario_sistema u
+                LEFT JOIN usuario_sistema s ON u.supervisor_asignado = s.id_user
+                WHERE u.id_user = CAST(:id_user AS uuid)
+                  AND u.id_organizacion = :id_organizacion
+                """
+            ),
+            {"id_user": id_usuario, "id_organizacion": usuario["id_organizacion"]},
+        ).mappings().first()
+
+    if not u:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+
+    return {
+        "id": str(u["id_user"]),
+        "id_user": str(u["id_user"]),
+        "nombre": u["full_name"],
+        "full_name": u["full_name"],
+        "email": u["email"],
+        "rol": u["role"],
+        "role": u["role"],
+        "activo": u["activo"],
+        "estado": "Activo" if u["activo"] else "Inactivo",
+        "supervisorId": str(u["id_supervisor"]) if u["id_supervisor"] else None,
+        "id_supervisor": str(u["id_supervisor"]) if u["id_supervisor"] else None,
+        "supervisor": u["nombre_supervisor"] or "—",
+        "nombre_supervisor": u["nombre_supervisor"],
+        "fecha_creacion": u["fecha_creacion"].isoformat() if u["fecha_creacion"] else None,
+    }
+
 @router.put("/{id_usuario}/password")
 @router.put("/{id_usuario}/restablecer-contrasena")
 def restablecer_contrasena_usuario(
@@ -428,7 +514,7 @@ def restablecer_contrasena_usuario(
                 )
             if (
                 objetivo["role"] != "ANALISTA"
-                or objetivo["supervisor_asignado"] != usuario["id_user"]
+                or str(objetivo["supervisor_asignado"]) != str(usuario["id_user"])
             ):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -538,7 +624,7 @@ def historial_password_usuario(
         if rol_operador == "SUPERVISOR":
             if (
                 objetivo["role"] != "ANALISTA"
-                or objetivo["supervisor_asignado"] != usuario["id_user"]
+                or str(objetivo["supervisor_asignado"]) != str(usuario["id_user"])
             ):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -577,3 +663,333 @@ def historial_password_usuario(
         }
         for item in historial
     ]
+
+class CambiarEstadoUsuario(BaseModel):
+    activo: bool = False
+
+@router.put("/{id_usuario}/deshabilitar")
+@router.patch("/{id_usuario}/estado")
+@router.patch("/{id_usuario}/status", include_in_schema=False)
+@router.put("/{id_usuario}/status", include_in_schema=False)
+def cambiar_estado_usuario(
+    id_usuario: UUID,
+    solicitud: CambiarEstadoUsuario | None = None,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_rol(usuario, "MAESTRO")
+    id_organizacion = usuario["id_organizacion"]
+
+    if str(id_usuario) == str(usuario["id_user"]):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No puede deshabilitar su propia cuenta de usuario.",
+        )
+
+    nuevo_estado = solicitud.activo if solicitud is not None else False
+
+    with get_db() as db:
+        objetivo = db.execute(
+            text(
+                """
+                SELECT id_user, role, activo, supervisor_asignado, id_organizacion
+                FROM usuario_sistema
+                WHERE id_user = :id_usuario
+                  AND id_organizacion = :id_organizacion
+                FOR UPDATE
+                """
+            ),
+            {
+                "id_usuario": id_usuario,
+                "id_organizacion": id_organizacion,
+            },
+        ).mappings().first()
+
+        if objetivo is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Usuario no encontrado.",
+            )
+
+        if objetivo["role"] == "MAESTRO":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No se puede cambiar el estado de una cuenta con rol Maestro.",
+            )
+
+        # Si se desactiva el usuario:
+        if not nuevo_estado:
+            # 1. Revocar sesiones activas
+            db.execute(
+                text(
+                    """
+                    UPDATE auth_session
+                    SET revoked_at = now()
+                    WHERE id_user = :id_usuario
+                      AND revoked_at IS NULL
+                    """
+                ),
+                {"id_usuario": id_usuario},
+            )
+
+            # 2. Si es analista, desasignar tickets pendientes
+            if objetivo["role"] == "ANALISTA":
+                db.execute(
+                    text(
+                        """
+                        UPDATE response_draft
+                        SET assigned_to = NULL,
+                            updated_at = now()
+                        WHERE assigned_to = :id_usuario
+                          AND estado = 'PENDIENTE'
+                        """
+                    ),
+                    {"id_usuario": id_usuario},
+                )
+
+            # 3. Si es supervisor, desvincular a los analistas a su cargo
+            if objetivo["role"] == "SUPERVISOR":
+                analistas_a_cargo = db.execute(
+                    text(
+                        """
+                        SELECT id_user
+                        FROM usuario_sistema
+                        WHERE supervisor_asignado = :id_usuario
+                          AND id_organizacion = :id_organizacion
+                        """
+                    ),
+                    {
+                        "id_usuario": id_usuario,
+                        "id_organizacion": id_organizacion,
+                    },
+                ).mappings().all()
+
+                for analista in analistas_a_cargo:
+                    db.execute(
+                        text(
+                            """
+                            INSERT INTO supervisor_assignment_history (
+                                id_analista, id_supervisor_anterior,
+                                id_supervisor_nuevo, cambiado_por
+                            )
+                            VALUES (
+                                :id_analista, :id_supervisor, NULL, :cambiado_por
+                            )
+                            """
+                        ),
+                        {
+                            "id_analista": analista["id_user"],
+                            "id_supervisor": id_usuario,
+                            "cambiado_por": usuario["id_user"],
+                        },
+                    )
+
+                db.execute(
+                    text(
+                        """
+                        UPDATE usuario_sistema
+                        SET supervisor_asignado = NULL
+                        WHERE supervisor_asignado = :id_usuario
+                          AND id_organizacion = :id_organizacion
+                        """
+                    ),
+                    {
+                        "id_usuario": id_usuario,
+                        "id_organizacion": id_organizacion,
+                    },
+                )
+
+        # Actualizar estado del usuario
+        db.execute(
+            text(
+                """
+                UPDATE usuario_sistema
+                SET activo = :nuevo_estado
+                WHERE id_user = :id_usuario
+                """
+            ),
+            {
+                "nuevo_estado": nuevo_estado,
+                "id_usuario": id_usuario,
+            },
+        )
+        db.commit()
+
+    return {
+        "id_user": str(id_usuario),
+        "activo": nuevo_estado,
+        "mensaje": "Usuario deshabilitado exitosamente." if not nuevo_estado else "Usuario habilitado exitosamente.",
+    }
+
+@router.delete("/{id_usuario}")
+def eliminar_usuario(
+    id_usuario: UUID,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_rol(usuario, "MAESTRO")
+    id_organizacion = usuario["id_organizacion"]
+
+    if str(id_usuario) == str(usuario["id_user"]):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No puede eliminar su propia cuenta de usuario.",
+        )
+
+    with get_db() as db:
+        objetivo = db.execute(
+            text(
+                """
+                SELECT id_user, role, supervisor_asignado, id_organizacion
+                FROM usuario_sistema
+                WHERE id_user = :id_usuario
+                  AND id_organizacion = :id_organizacion
+                FOR UPDATE
+                """
+            ),
+            {
+                "id_usuario": id_usuario,
+                "id_organizacion": id_organizacion,
+            },
+        ).mappings().first()
+
+        if objetivo is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Usuario no encontrado.",
+            )
+
+        if objetivo["role"] == "MAESTRO":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No se puede eliminar a un usuario con rol Maestro.",
+            )
+
+        # 1. Revocar y limpiar sesiones activas
+        db.execute(
+            text(
+                """
+                UPDATE auth_session
+                SET revoked_at = now()
+                WHERE id_user = :id_usuario
+                  AND revoked_at IS NULL
+                """
+            ),
+            {"id_usuario": id_usuario},
+        )
+
+        # 2. Desasignar tickets pendientes
+        db.execute(
+            text(
+                """
+                UPDATE response_draft
+                SET assigned_to = NULL,
+                    updated_at = now()
+                WHERE assigned_to = :id_usuario
+                  AND estado = 'PENDIENTE'
+                """
+            ),
+            {"id_usuario": id_usuario},
+        )
+
+        # 3. Limpiar referencias de supervisión y creación en usuario_sistema
+        analistas_a_cargo = db.execute(
+            text(
+                """
+                SELECT id_user
+                FROM usuario_sistema
+                WHERE supervisor_asignado = :id_usuario
+                  AND id_organizacion = :id_organizacion
+                """
+            ),
+            {
+                "id_usuario": id_usuario,
+                "id_organizacion": id_organizacion,
+            },
+        ).mappings().all()
+
+        for analista in analistas_a_cargo:
+            db.execute(
+                text(
+                    """
+                    INSERT INTO supervisor_assignment_history (
+                        id_analista, id_supervisor_anterior,
+                        id_supervisor_nuevo, cambiado_por
+                    )
+                    VALUES (
+                        :id_analista, :id_supervisor, NULL, :cambiado_por
+                    )
+                    """
+                ),
+                {
+                    "id_analista": analista["id_user"],
+                    "id_supervisor": id_usuario,
+                    "cambiado_por": usuario["id_user"],
+                },
+            )
+
+        db.execute(
+            text(
+                """
+                UPDATE usuario_sistema
+                SET supervisor_asignado = NULL
+                WHERE supervisor_asignado = :id_usuario
+                """
+            ),
+            {"id_usuario": id_usuario},
+        )
+        db.execute(
+            text(
+                """
+                UPDATE usuario_sistema
+                SET creado_por = NULL
+                WHERE creado_por = :id_usuario
+                """
+            ),
+            {"id_usuario": id_usuario},
+        )
+
+        # Intentar eliminación física; si existen restricciones de clave foránea en tablas de auditoría inmutables,
+        # aplicar soft-delete (desactivación total y limpieza) para preservar la trazabilidad legal obligatoria.
+        eliminado_fisico = False
+        try:
+            if hasattr(db, "begin_nested"):
+                with db.begin_nested():
+                    db.execute(
+                        text("DELETE FROM password_reset_history WHERE id_usuario = :id_usuario"),
+                        {"id_usuario": id_usuario},
+                    )
+                    db.execute(
+                        text("DELETE FROM auth_session WHERE id_user = :id_usuario"),
+                        {"id_usuario": id_usuario},
+                    )
+                    db.execute(
+                        text("DELETE FROM usuario_sistema WHERE id_user = :id_usuario"),
+                        {"id_usuario": id_usuario},
+                    )
+                    eliminado_fisico = True
+            else:
+                db.execute(
+                    text("DELETE FROM usuario_sistema WHERE id_user = :id_usuario"),
+                    {"id_usuario": id_usuario},
+                )
+                eliminado_fisico = True
+        except (IntegrityError, SQLAlchemyError):
+            db.execute(
+                text(
+                    """
+                    UPDATE usuario_sistema
+                    SET activo = FALSE,
+                        supervisor_asignado = NULL
+                    WHERE id_user = :id_usuario
+                    """
+                ),
+                {"id_usuario": id_usuario},
+            )
+
+        db.commit()
+
+    return {
+        "id_user": str(id_usuario),
+        "eliminado": True,
+        "eliminado_fisico": eliminado_fisico,
+        "mensaje": "Usuario eliminado exitosamente.",
+    }

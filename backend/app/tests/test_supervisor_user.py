@@ -268,3 +268,162 @@ def test_no_maestro_no_puede_crear_usuario():
         )
 
     assert error.value.status_code == 403
+
+
+def test_deshabilitar_usuario_como_maestro(monkeypatch):
+    class DeshabilitarDB:
+        def __init__(self):
+            self.statements = []
+            self.committed = False
+
+        def execute(self, statement, params):
+            sql = str(statement)
+            self.statements.append((sql, params))
+            if "FROM usuario_sistema" in sql and "FOR UPDATE" in sql:
+                return Resultado(row={
+                    "id_user": ID_ANALISTA,
+                    "role": "ANALISTA",
+                    "activo": True,
+                    "supervisor_asignado": ID_SUPERVISOR,
+                    "id_organizacion": ID_ORGANIZACION,
+                })
+            return Resultado()
+
+        def commit(self):
+            self.committed = True
+
+    database = DeshabilitarDB()
+    monkeypatch.setattr(users, "get_db", lambda: db_context(database))
+
+    res = users.cambiar_estado_usuario(
+        id_usuario=ID_ANALISTA,
+        solicitud=users.CambiarEstadoUsuario(activo=False),
+        usuario=master(),
+    )
+
+    assert res["id_user"] == str(ID_ANALISTA)
+    assert res["activo"] is False
+    assert database.committed is True
+    assert any("UPDATE usuario_sistema" in sql and "SET activo = :nuevo_estado" in sql for sql, _ in database.statements)
+    assert any("UPDATE auth_session" in sql for sql, _ in database.statements)
+    assert any("UPDATE response_draft" in sql for sql, _ in database.statements)
+
+
+def test_habilitar_usuario_como_maestro(monkeypatch):
+    class HabilitarDB:
+        def __init__(self):
+            self.statements = []
+            self.committed = False
+
+        def execute(self, statement, params):
+            sql = str(statement)
+            self.statements.append((sql, params))
+            if "FROM usuario_sistema" in sql and "FOR UPDATE" in sql:
+                return Resultado(row={
+                    "id_user": ID_ANALISTA,
+                    "role": "ANALISTA",
+                    "activo": False,
+                    "supervisor_asignado": ID_SUPERVISOR,
+                    "id_organizacion": ID_ORGANIZACION,
+                })
+            return Resultado()
+
+        def commit(self):
+            self.committed = True
+
+    database = HabilitarDB()
+    monkeypatch.setattr(users, "get_db", lambda: db_context(database))
+
+    res = users.cambiar_estado_usuario(
+        id_usuario=ID_ANALISTA,
+        solicitud=users.CambiarEstadoUsuario(activo=True),
+        usuario=master(),
+    )
+
+    assert res["id_user"] == str(ID_ANALISTA)
+    assert res["activo"] is True
+    assert database.committed is True
+
+
+def test_eliminar_usuario_como_maestro(monkeypatch):
+    class EliminarDB:
+        def __init__(self):
+            self.statements = []
+            self.committed = False
+
+        def execute(self, statement, params):
+            sql = str(statement)
+            self.statements.append((sql, params))
+            if "FROM usuario_sistema" in sql and "FOR UPDATE" in sql:
+                return Resultado(row={
+                    "id_user": ID_ANALISTA,
+                    "role": "ANALISTA",
+                    "supervisor_asignado": ID_SUPERVISOR,
+                    "id_organizacion": ID_ORGANIZACION,
+                })
+            if "FROM usuario_sistema" in sql and "supervisor_asignado = :id_usuario" in sql:
+                return Resultado(rows=[])
+            return Resultado()
+
+        def commit(self):
+            self.committed = True
+
+    database = EliminarDB()
+    monkeypatch.setattr(users, "get_db", lambda: db_context(database))
+
+    res = users.eliminar_usuario(
+        id_usuario=ID_ANALISTA,
+        usuario=master(),
+    )
+
+    assert res["id_user"] == str(ID_ANALISTA)
+    assert res["eliminado"] is True
+    assert database.committed is True
+    assert any("DELETE FROM usuario_sistema" in sql for sql, _ in database.statements)
+
+
+def test_no_puede_deshabilitar_ni_eliminar_su_propia_cuenta():
+    with pytest.raises(HTTPException) as err_deshab:
+        users.cambiar_estado_usuario(
+            id_usuario=ID_MAESTRO,
+            solicitud=users.CambiarEstadoUsuario(activo=False),
+            usuario=master(),
+        )
+    assert err_deshab.value.status_code == 400
+
+    with pytest.raises(HTTPException) as err_elim:
+        users.eliminar_usuario(
+            id_usuario=ID_MAESTRO,
+            usuario=master(),
+        )
+    assert err_elim.value.status_code == 400
+
+
+def test_no_puede_deshabilitar_ni_eliminar_otro_maestro(monkeypatch):
+    id_otro_maestro = UUID("00000000-0000-0000-0000-000000000099")
+
+    class MaestroDB:
+        def execute(self, statement, params):
+            return Resultado(row={
+                "id_user": id_otro_maestro,
+                "role": "MAESTRO",
+                "supervisor_asignado": None,
+                "id_organizacion": ID_ORGANIZACION,
+            })
+
+    monkeypatch.setattr(users, "get_db", lambda: db_context(MaestroDB()))
+
+    with pytest.raises(HTTPException) as err_deshab:
+        users.cambiar_estado_usuario(
+            id_usuario=id_otro_maestro,
+            solicitud=users.CambiarEstadoUsuario(activo=False),
+            usuario=master(),
+        )
+    assert err_deshab.value.status_code == 400
+
+    with pytest.raises(HTTPException) as err_elim:
+        users.eliminar_usuario(
+            id_usuario=id_otro_maestro,
+            usuario=master(),
+        )
+    assert err_elim.value.status_code == 400

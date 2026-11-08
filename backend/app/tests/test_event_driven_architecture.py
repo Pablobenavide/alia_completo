@@ -206,6 +206,8 @@ def test_recepcion_service_radica_pqr():
          patch("app.modules.intake.service.enqueue_event") as mock_enqueue:
 
         mock_session = MagicMock()
+        mock_session.execute.return_value.first.return_value = None
+        mock_session.execute.return_value.fetchall.return_value = []
         mock_db.return_value.__enter__.return_value = mock_session
 
         recibo = RecepcionService.radicar_pqr(
