@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
 import asyncio
+import logging
+import os
 from fastapi import FastAPI, Request, HTTPException, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
@@ -110,6 +112,17 @@ app.include_router(search.router, prefix="/api/v1")
 app.include_router(review.router, prefix="/api/v1")
 app.include_router(persistence.router, prefix="/api/v1")
 app.include_router(metrics.router, prefix="/api/v1")
+
+# Montar también los routers del módulo PQRS para el punto de entrada único del monolito modular
+if os.getenv("MOUNT_PQRS_ROUTERS", "true").lower() not in {"0", "false", "no"}:
+    try:
+        from app.modules.pqrs.main import include_pqrs_routers
+
+        include_pqrs_routers(app)
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "Routers del módulo PQRS no montados en app.main: %s", exc
+        )
 
 @app.get("/")
 def read_root():

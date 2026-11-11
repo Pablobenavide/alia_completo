@@ -175,3 +175,8 @@ wrapt==2.5.0
 yarl==1.25.1
 python-docx==1.1.2
 python-pptx==1.0.2
+alembic>=1.13.1,<2.0.0
+email-validator>=2.1.0
+holidays-co-full>=1.1.0
+PyJWT>=2.8.0
+

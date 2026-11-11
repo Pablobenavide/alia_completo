@@ -6,12 +6,19 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
-      POSTGRES_DB: ${POSTGRES_DB:?Define POSTGRES_DB en .env}
+      POSTGRES_DB: ${POSTGRES_DB:-pqr_asistente}
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${POSTGRES_PORT_HOST:-5433}:5432"
     volumes:
       - pqr_postgres_data:/var/lib/postgresql/data
       - ./backend/app/db/docker_init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB:-pqr_asistente}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - pqrs-shared-network
 
   pgadmin:
     image: dpage/pgadmin4
@@ -23,7 +30,10 @@ services:
     ports:
       - "127.0.0.1:5050:80"
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+    networks:
+      - pqrs-shared-network
 
   chromadb:
     image: chromadb/chroma:latest
@@ -37,6 +47,101 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - pqr_chromadb_data:/chroma/chroma
+    networks:
+      - pqrs-shared-network
+
+  api-companero:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: alia_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      chromadb:
+        condition: service_started
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-pqr_asistente}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      EXTERNAL_DATA_DATABASE_URL: ${EXTERNAL_DATA_DATABASE_URL:-}
+      CHROMA_HOST: chromadb
+      CHROMA_PORT: 8000
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_API_KEY: ${LLM_API_KEY:-${OPENAI_API_KEY:?Define OPENAI_API_KEY o LLM_API_KEY en .env}}
+      LLM_MODEL: ${LLM_MODEL:-${AI_MODEL_NAME:-gpt-4o}}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Define JWT_SECRET_KEY (>=32 caracteres) en .env}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+      JWT_REFRESH_EXPIRATION_HOURS: ${JWT_REFRESH_EXPIRATION_HOURS:-24}
+      PQRS_API_BASE_URL: ${PQRS_API_BASE_URL:-http://api-pqrs:8000}
+      PQRS_SERVICE_TOKEN: ${PQRS_SERVICE_TOKEN:-}
+      PQRS_POLLING_ENABLED: ${PQRS_POLLING_ENABLED:-true}
+      PQRS_POLLING_INTERVAL_SECONDS: ${PQRS_POLLING_INTERVAL_SECONDS:-10.0}
+      PQRS_HTTP_TIMEOUT_SECONDS: ${PQRS_HTTP_TIMEOUT_SECONDS:-10.0}
+      PQRS_HTTP_MAX_RETRIES: ${PQRS_HTTP_MAX_RETRIES:-3}
+      MOUNT_PQRS_ROUTERS: "false"
+    ports:
+      - "127.0.0.1:8001:8000"
+    command: >
+      sh -c "python -m app.db.migrate &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    networks:
+      - pqrs-shared-network
+
+  api-pqrs:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: pqrs
+    container_name: alia_pqrs_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api-companero:
+        condition: service_started
+    environment:
+      PROJECT_NAME: ${PROJECT_NAME:-Ticket Intelligent Triage API}
+      API_V1_STR: /api/v1
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-pqr_asistente}
+      PQRS_DB: ${PQRS_DB:-pqrs_db}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${PQRS_DB:-pqrs_db}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Define OPENAI_API_KEY en .env}
+      AI_MODEL_NAME: ${AI_MODEL_NAME:-gpt-4o}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Define JWT_SECRET_KEY (>=32 caracteres) en .env}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      JWT_REFRESH_SECRET_KEY: ${JWT_REFRESH_SECRET_KEY:?Define JWT_REFRESH_SECRET_KEY en .env}
+      JWT_REFRESH_EXPIRE_DAYS: ${JWT_REFRESH_EXPIRE_DAYS:-7}
+      COMPANERO_API_URL: ${COMPANERO_API_URL:-http://api-companero:8000}
+      COMPANERO_API_KEY: ${COMPANERO_API_KEY:-}
+      COMPANERO_API_TIMEOUT_SECONDS: ${COMPANERO_API_TIMEOUT_SECONDS:-5}
+      COMPANERO_API_ENABLED: ${COMPANERO_API_ENABLED:-true}
+    ports:
+      - "127.0.0.1:8002:8000"
+    command: >
+      sh -c "python scripts/ensure_db.py &&
+             alembic upgrade head &&
+             uvicorn app.modules.pqrs.main:app --host 0.0.0.0 --port 8000 --workers 2"
+    networks:
+      - pqrs-shared-network
+
+networks:
+  pqrs-shared-network:
+    name: pqrs-shared-network
+    driver: bridge
 
 volumes:
   pqr_postgres_data:
