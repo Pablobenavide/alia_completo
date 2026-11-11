@@ -232,3 +232,4 @@ def test_relocated_pqrs_entrypoints_and_scripts_import_cleanly():
     ensure_db = importlib.import_module("scripts.ensure_db")
     assert hasattr(pqrs_main, "include_pqrs_routers")
     assert hasattr(ensure_db, "ensure_database_exists")
+

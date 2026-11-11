@@ -34,3 +34,4 @@ def ensure_database_exists() -> None:
 
 if __name__ == "__main__":
     ensure_database_exists()
+
