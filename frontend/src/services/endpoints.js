@@ -4,8 +4,10 @@ export const ENDPOINTS = {
     refresh: '/auth/refresh',
     logout: '/auth/logout',
     me: '/auth/me',
-    forgotPassword: '/auth/forgot-password',
-    resetPassword: '/auth/reset-password',
+    solicitarToken: '/auth/solicitar-token-restablecimiento',
+    verificarToken: '/auth/verificar-token-restablecimiento',
+    forgotPassword: '/auth/solicitar-token-restablecimiento',
+    resetPassword: '/auth/restablecer-contrasena',
   },
   usuarios: {
     listar: '/users',
@@ -88,6 +90,7 @@ export const ENDPOINTS = {
     areas: '/organizations/me/areas',
     crearArea: '/organizations/me/areas',
     eliminarArea: (idArea) => `/organizations/me/areas/${idArea}`,
+    configuracionEnvioEmail: '/organizations/me/configuracion-envio-email',
   },
   metricas: {
     agregadas: '/metrics/llm/agregadas',

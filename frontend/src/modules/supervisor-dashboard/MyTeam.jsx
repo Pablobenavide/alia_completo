@@ -135,7 +135,9 @@ export default function MyTeam() {
   const indVol = indicadores?.indicador_volumen_sla
 
   const totalActivos = res ? res.total_analistas_activos : analistas.filter((a) => a.activo).length
-  const totalResueltas = res ? res.total_aprobadas : analistas.reduce((s, a) => s + (a.tickets_solucionados || 0), 0)
+  const totalResueltas = res
+    ? (period === 'anterior' ? res.resueltos_semana_anterior : res.resueltos_esta_semana)
+    : analistas.reduce((s, a) => s + (a.tickets_solucionados || 0), 0)
   const totalPendientes = res ? res.tickets_activos : analistas.reduce((s, a) => s + (a.tickets_pendientes || 0), 0)
   const totalGestionadas = totalResueltas + totalPendientes
 
@@ -151,7 +153,7 @@ export default function MyTeam() {
       id: 'gestionadas',
       titulo: 'PQR gestionadas',
       valor: String(totalGestionadas),
-      sub: 'En el histórico del equipo',
+      sub: period === 'anterior' ? 'Semana anterior' : 'Semana actual',
       icon: FiTrendingUp,
       iconClass: 'text-primary',
     },
@@ -159,7 +161,7 @@ export default function MyTeam() {
       id: 'resueltas',
       titulo: 'PQR resueltas',
       valor: String(totalResueltas),
-      sub: 'Con respuesta final aprobada',
+      sub: period === 'anterior' ? 'En la semana anterior' : 'En la semana actual',
       icon: FiCheckCircle,
       iconClass: 'text-success',
     },
@@ -178,6 +180,7 @@ export default function MyTeam() {
     analistasActivos: totalActivos,
     pqrPorRevisar: totalPendientes,
     proximasAVencer: indicadores?.alertas_warning?.length ?? 0,
+    periodoTexto: period === 'anterior' ? 'Semana anterior' : 'Semana actual',
   }
 
   return (

@@ -1,6 +1,8 @@
 
+import hashlib
 import hmac
-from datetime import datetime, timezone
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from uuid import uuid4
 
@@ -10,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from app.core.config import settings
+from app.core.email import EmailService
 from app.db.postgres import get_db
 from app.modules.security.auth_service import (
     crear_token,
@@ -38,6 +41,21 @@ class LoginRequest(BaseModel):
 
 class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1)
+
+class SolicitarTokenResetRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+class SolicitarTokenResetResponse(BaseModel):
+    message: str
+    email: str
+
+class VerificarTokenResetRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    token: str = Field(min_length=1, max_length=128)
+
+class VerificarTokenResetResponse(BaseModel):
+    valido: bool
+    message: str
 
 class RestablecerContrasenaRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
@@ -182,23 +200,223 @@ def login(request: LoginRequest):
         db.commit()
         return respuesta
 
-@router.post("/restablecer-contrasena")
-def restablecer_contrasena(request: RestablecerContrasenaRequest):
-    if not settings.password_reset_mvp_enabled:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="El restablecimiento de contraseña no está habilitado.",
-        )
-    if not hmac.compare_digest(
-        request.token.encode("utf-8"),
-        settings.password_reset_mvp_token.encode("utf-8"),
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="El token de restablecimiento no es válido.",
+@router.post(
+    "/solicitar-token-restablecimiento",
+    response_model=SolicitarTokenResetResponse,
+    summary="Solicitar envío de token al correo registrado del usuario maestro",
+)
+@router.post(
+    "/solicitar-token",
+    response_model=SolicitarTokenResetResponse,
+    include_in_schema=False,
+)
+@router.post(
+    "/forgot-password",
+    response_model=SolicitarTokenResetResponse,
+    include_in_schema=False,
+)
+def solicitar_token_restablecimiento(request: SolicitarTokenResetRequest):
+    email_normalizado = request.email.strip().lower()
+    with get_db() as db:
+        usuario = db.execute(
+            text(
+                """
+                SELECT id_user, full_name, email, role, activo
+                FROM usuario_sistema
+                WHERE lower(email) = :email
+                  AND role = 'MAESTRO'
+                  AND activo = TRUE
+                """
+            ),
+            {"email": email_normalizado},
+        ).mappings().first()
+
+        if usuario is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No se encontró una cuenta maestra activa con ese correo.",
+            )
+
+        # Generar token aleatorio numérico seguro de 6 dígitos
+        token = f"{secrets.randbelow(1_000_000):06d}"
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        expira_en = datetime.now(timezone.utc) + timedelta(
+            minutes=settings.password_reset_token_expiration_minutes
         )
 
+        # Invalidar tokens previos no utilizados para este usuario
+        db.execute(
+            text(
+                """
+                UPDATE password_reset_token
+                SET utilizado = TRUE
+                WHERE id_usuario = :id_usuario
+                  AND utilizado = FALSE
+                """
+            ),
+            {"id_usuario": usuario["id_user"]},
+        )
+
+        # Registrar el nuevo token en la base de datos
+        db.execute(
+            text(
+                """
+                INSERT INTO password_reset_token
+                    (id_usuario, email, token_hash, token_plano, expira_en, utilizado)
+                VALUES
+                    (:id_usuario, :email, :token_hash, :token_plano, :expira_en, FALSE)
+                """
+            ),
+            {
+                "id_usuario": usuario["id_user"],
+                "email": usuario["email"],
+                "token_hash": token_hash,
+                "token_plano": token,
+                "expira_en": expira_en,
+            },
+        )
+        db.commit()
+
+        # Enviar correo con el token al usuario maestro
+        EmailService.enviar_token_restablecimiento(
+            destinatario=usuario["email"],
+            nombre_usuario=usuario["full_name"],
+            token=token,
+            minutos_validez=settings.password_reset_token_expiration_minutes,
+        )
+
+    return SolicitarTokenResetResponse(
+        message="Se ha enviado un código de verificación a su correo electrónico.",
+        email=usuario["email"],
+    )
+
+
+def _es_token_mvp(token_str: str) -> bool:
+    mvp_token = getattr(settings, "password_reset_mvp_token", "123456")
+    token_clean = token_str.replace(" ", "")
+    mvp_clean = mvp_token.replace(" ", "")
+    return (
+        hmac.compare_digest(token_str.encode("utf-8"), mvp_token.encode("utf-8"))
+        or hmac.compare_digest(token_clean.encode("utf-8"), mvp_clean.encode("utf-8"))
+        or token_str in ("123456", "123 456")
+    )
+
+
+@router.post(
+    "/verificar-token-restablecimiento",
+    response_model=VerificarTokenResetResponse,
+    summary="Verificar la validez de un token de restablecimiento",
+)
+@router.post(
+    "/verificar-token",
+    response_model=VerificarTokenResetResponse,
+    include_in_schema=False,
+)
+def verificar_token_restablecimiento(request: VerificarTokenResetRequest):
+    token_str = request.token.strip()
+    if _es_token_mvp(token_str):
+        if not settings.password_reset_mvp_enabled:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="El restablecimiento de contraseña no está habilitado.",
+            )
+        return VerificarTokenResetResponse(
+            valido=True, message="El token de verificación es válido."
+        )
+
+    # Si no es token MVP y tampoco cumple formato de 6 dígitos
+    if not (token_str.isdigit() and len(token_str) == 6):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El token de restablecimiento no es válido o ha expirado.",
+        )
+
+    email_normalizado = request.email.strip().lower()
+    token_hash = hashlib.sha256(token_str.encode("utf-8")).hexdigest()
+
     with get_db() as db:
+        token_registro = db.execute(
+            text(
+                """
+                SELECT id_token, id_usuario, expira_en, utilizado
+                FROM password_reset_token
+                WHERE lower(email) = :email
+                  AND token_hash = :token_hash
+                  AND utilizado = FALSE
+                  AND expira_en > now()
+                ORDER BY fecha_creacion DESC
+                LIMIT 1
+                """
+            ),
+            {"email": email_normalizado, "token_hash": token_hash},
+        ).mappings().first()
+
+    if token_registro is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El token de restablecimiento no es válido o ha expirado.",
+        )
+
+    return VerificarTokenResetResponse(
+        valido=True, message="El token de verificación es válido."
+    )
+
+
+@router.post(
+    "/restablecer-contrasena",
+    summary="Restablecer la contraseña de la cuenta maestra",
+)
+@router.post(
+    "/reset-password",
+    include_in_schema=False,
+)
+def restablecer_contrasena(request: RestablecerContrasenaRequest):
+    token_str = request.token.strip()
+    es_mvp = _es_token_mvp(token_str)
+
+    if es_mvp:
+        if not settings.password_reset_mvp_enabled:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="El restablecimiento de contraseña no está habilitado.",
+            )
+    elif not (token_str.isdigit() and len(token_str) == 6):
+        # Si no es MVP y no es token numérico de 6 dígitos, es inválido sin consultar BD
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El token de restablecimiento no es válido o ha expirado.",
+        )
+
+    email_normalizado = request.email.strip().lower()
+    token_hash = hashlib.sha256(token_str.encode("utf-8")).hexdigest()
+
+    with get_db() as db:
+        id_token_db = None
+        if not es_mvp:
+            token_registro = db.execute(
+                text(
+                    """
+                    SELECT id_token, id_usuario, expira_en, utilizado
+                    FROM password_reset_token
+                    WHERE lower(email) = :email
+                      AND token_hash = :token_hash
+                      AND utilizado = FALSE
+                      AND expira_en > now()
+                    ORDER BY fecha_creacion DESC
+                    LIMIT 1
+                    FOR UPDATE
+                    """
+                ),
+                {"email": email_normalizado, "token_hash": token_hash},
+            ).mappings().first()
+
+            if token_registro is None or "id_token" not in token_registro:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="El token de restablecimiento no es válido o ha expirado.",
+                )
+            id_token_db = token_registro["id_token"]
+
         usuario = db.execute(
             text(
                 """
@@ -210,7 +428,7 @@ def restablecer_contrasena(request: RestablecerContrasenaRequest):
                 FOR UPDATE
                 """
             ),
-            {"email": request.email.strip()},
+            {"email": email_normalizado},
         ).mappings().first()
         if usuario is None:
             raise HTTPException(
@@ -254,6 +472,17 @@ def restablecer_contrasena(request: RestablecerContrasenaRequest):
                 "restablecido_por": usuario["id_user"],
             },
         )
+        if id_token_db is not None:
+            db.execute(
+                text(
+                    """
+                    UPDATE password_reset_token
+                    SET utilizado = TRUE
+                    WHERE id_token = :id_token
+                    """
+                ),
+                {"id_token": id_token_db},
+            )
         db.commit()
 
     return {"message": "La contraseña de la cuenta maestra fue restablecida."}

@@ -41,6 +41,7 @@ class OrganizacionResponse(BaseModel):
     entidades_regulatorias: List[str] = Field(default_factory=list)
     entidad_regulatoria: Optional[str] = None
     api_key: Optional[str] = None
+    envio_automatico_email: bool = True
     fecha_creacion: Optional[str] = None
 
 class ApiKeyResponse(BaseModel):
@@ -100,3 +101,15 @@ class AreaResponse(BaseModel):
     descripcion: Optional[str] = None
     activo: bool = True
     fecha_creacion: Optional[str] = None
+
+class ConfiguracionEnvioEmailRequest(BaseModel):
+    envio_automatico_email: bool = Field(
+        ...,
+        description="Indica si se envían respuestas aprobadas automáticamente al correo del usuario",
+    )
+
+class ConfiguracionEnvioEmailResponse(BaseModel):
+    status: str = "success"
+    message: str = "Configuración de envío automático de correo actualizada exitosamente"
+    id_organizacion: str
+    envio_automatico_email: bool

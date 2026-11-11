@@ -32,6 +32,19 @@ class Settings(BaseSettings):
     jwt_refresh_expiration_hours: int
     password_reset_mvp_enabled: bool = False
     password_reset_mvp_token: str = "123456"
+    password_reset_token_expiration_minutes: int = 15
+
+    # Configuración de Servidor de Correo (SMTP)
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str = "noreply@agente-pqr.com"
+    smtp_from_name: str = "Asistente PQR - ALIA"
+    smtp_use_tls: bool = True
+    smtp_use_ssl: bool = False
+    smtp_timeout_seconds: float = 10.0
+
     event_worker_concurrency: int = Field(default=4, ge=1, le=32)
     event_worker_poll_interval_seconds: float = Field(default=0.5, gt=0)
     event_worker_max_attempts: int = Field(default=5, ge=1, le=20)

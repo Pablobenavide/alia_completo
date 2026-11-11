@@ -4,11 +4,13 @@ export default function ActivityTimePanel({ tiempos }) {
       ? `${tiempos.promedioResolucion} días`
       : '—'
 
+  const periodoTexto = tiempos?.periodoTexto || 'Semana actual'
+
   const subTexto = tiempos?.slaVigente
     ? `Término de SLA legal: ${tiempos.slaVigente}d (Margen: ${
         tiempos.margen >= 0 ? `+${tiempos.margen}` : tiempos.margen
-      }d)`
-    : 'Promedio de respuesta del equipo · Semana actual'
+      }d) · ${periodoTexto}`
+    : `Promedio de respuesta del equipo · ${periodoTexto}`
 
   const activos = tiempos?.analistasActivos ?? '—'
   const porRevisar = tiempos?.pqrPorRevisar ?? '—'

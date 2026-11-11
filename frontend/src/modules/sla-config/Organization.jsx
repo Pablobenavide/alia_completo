@@ -8,10 +8,12 @@ import OrganizationAreas from './components/OrganizationAreas'
 import FormDesigner from './components/FormDesigner'
 import SlaParameters from './components/SlaParameters'
 import RestrictedAccess from './components/RestrictedAccess'
+import AutomaticEmailNotificationCard from './components/AutomaticEmailNotificationCard'
 import { useFormConfig } from './hooks/useFormConfig'
 import { useRegulatoryFrameworkConfig } from './hooks/useRegulatoryFrameworkConfig'
 import { useSlaConfig } from './hooks/useSlaConfig'
 import { useAreasConfig } from './hooks/useAreasConfig'
+import { useAutomaticEmailConfig } from './hooks/useAutomaticEmailConfig'
 
 export default function Organization({ user }) {
   const localStorageKeys = clavesLocalStorage(user?.id_organizacion)
@@ -60,6 +62,12 @@ export default function Organization({ user }) {
     handleSaveSla,
   } = useSlaConfig(isMaestro, localStorageKeys, mostrarMensaje)
 
+  const {
+    envioEmailHabilitado,
+    guardandoEnvioEmail,
+    handleToggleEnvioEmail,
+  } = useAutomaticEmailConfig(isMaestro, localStorageKeys, mostrarMensaje)
+
   const handleCopiarEnlace = (enlace) => {
     navigator.clipboard.writeText(enlace)
     mostrarMensaje('Enlace copiado al portapapeles', 'success')
@@ -93,6 +101,14 @@ export default function Organization({ user }) {
           guardando={guardandoMarco}
         />
       </div>
+
+      {/* Switch de Envío Automático de Respuestas por Correo (Usuario Maestro) */}
+      <AutomaticEmailNotificationCard
+        habilitado={envioEmailHabilitado}
+        onToggle={handleToggleEnvioEmail}
+        guardando={guardandoEnvioEmail}
+        isMaestro={isMaestro}
+      />
 
       {/* Segmento de Áreas y Departamentos de la Organización */}
       <OrganizationAreas

@@ -7,12 +7,14 @@ export function formatTicketDia(ticket, slaParams = {}) {
 }
 
 export function formatTicketList(rawList, fallbackList, slaParams) {
-  const list = rawList || fallbackList
+  const list = rawList || fallbackList || []
   return list.map((t) => ({
     id: t.tracking_number || t.id,
     tipo: t.tipo,
     area: t.area,
     offset: t.offset ?? 0,
     dia: t.dia_actual && t.dias_limite_sla ? `${t.dia_actual} de ${t.dias_limite_sla}` : formatTicketDia(t, slaParams),
+    asignado_a: t.asignado_a,
+    id_asignado: t.id_asignado,
   }))
 }

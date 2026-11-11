@@ -58,9 +58,17 @@ export function normalizarTicketBackend(ticket) {
     ? new Date(ticket.due_date).toLocaleDateString('es-CO')
     : ticket.fechaLimite || ''
 
+  const rawDraft = ticket.texto_actual || ticket.texto_respuesta || ticket.edited_text || ticket.ia_draft_text || ticket.borradorIa || ''
+  const esManual = Boolean(
+    ticket.es_generacion_manual ||
+    ticket.requiere_plantilla_manual ||
+    (!ticket.ia_draft_text && !ticket.edited_text && !ticket.final_approved_text && !rawDraft.trim())
+  )
+
   return {
     id: ticket.id_pqr || ticket.id,
     id_response: ticket.id_response,
+    id_organizacion: ticket.id_organizacion,
     radicado: ticket.tracking_number || ticket.radicado,
     tipo: tipoMapeado,
     prioridad: prioridadMapeada,
@@ -71,8 +79,10 @@ export function normalizarTicketBackend(ticket) {
     ciudadano: ticket.nombre_ciudadano || ticket.ciudadano || 'Ciudadano Radicante',
     documento: ticket.documento || '',
     descripcion: ticket.sanitized_text || ticket.original_text || ticket.descripcion || 'Sin descripción.',
-    borradorIa: ticket.texto_actual || ticket.texto_respuesta || ticket.edited_text || ticket.ia_draft_text || ticket.borradorIa || '',
+    borradorIa: rawDraft,
     fuentesConsultadas: ticket.fuentesConsultadas || ticket.fuentes_rag || [],
+    requierePlantillaManual: esManual,
+    esGeneracionManual: esManual,
     assignedAt: new Date().toLocaleTimeString(),
   }
 }

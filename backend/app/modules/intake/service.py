@@ -125,43 +125,89 @@ class RecepcionService:
                 variables_sistema=variables_sistema,
             )
 
+            cliente_correo = variables_sistema.get("correo_solicitante") or solicitud.client_email
+            cliente_nombre = variables_sistema.get("nombre_solicitante") or solicitud.client_name
+
             emisor = performed_by or "ORIGEN_EXTERNO"
 
             try:
-                db.execute(
-                    text(
-                        """
-                        INSERT INTO pqr_request (
-                            id_pqr, id_organizacion, tracking_number,
-                            ticket_type, priority, department_code,
-                            due_date, original_text, sanitized_text,
-                            external_reference, decision_justification,
-                            created_at, updated_at
+                try:
+                    db.execute(
+                        text(
+                            """
+                            INSERT INTO pqr_request (
+                                id_pqr, id_organizacion, tracking_number,
+                                ticket_type, priority, department_code,
+                                due_date, original_text, sanitized_text,
+                                client_name, client_email,
+                                external_reference, decision_justification,
+                                created_at, updated_at
+                            )
+                            VALUES (
+                                :id_pqr, :id_organizacion, :tracking_number,
+                                :ticket_type, :priority, :department_code,
+                                :due_date, :original_text, :sanitized_text,
+                                :client_name, :client_email,
+                                :external_reference, :decision_justification,
+                                :now, :now
+                            )
+                            """
+                        ),
+                        {
+                            "id_pqr": id_pqr,
+                            "id_organizacion": str(id_organizacion),
+                            "tracking_number": tracking_number,
+                            "ticket_type": solicitud.ticket_type,
+                            "priority": prioridad_final,
+                            "department_code": solicitud.department_code or "GENERAL",
+                            "due_date": fecha_limite,
+                            "original_text": solicitud.text,
+                            "sanitized_text": solicitud.sanitized_text,
+                            "client_name": cliente_nombre,
+                            "client_email": cliente_correo,
+                            "external_reference": event.external_reference,
+                            "decision_justification": solicitud.decision_justification,
+                            "now": ahora,
+                        },
+                    )
+                except Exception as ex_col:
+                    if "client_email" in str(ex_col).lower() or "client_name" in str(ex_col).lower():
+                        db.execute(
+                            text(
+                                """
+                                INSERT INTO pqr_request (
+                                    id_pqr, id_organizacion, tracking_number,
+                                    ticket_type, priority, department_code,
+                                    due_date, original_text, sanitized_text,
+                                    external_reference, decision_justification,
+                                    created_at, updated_at
+                                )
+                                VALUES (
+                                    :id_pqr, :id_organizacion, :tracking_number,
+                                    :ticket_type, :priority, :department_code,
+                                    :due_date, :original_text, :sanitized_text,
+                                    :external_reference, :decision_justification,
+                                    :now, :now
+                                )
+                                """
+                            ),
+                            {
+                                "id_pqr": id_pqr,
+                                "id_organizacion": str(id_organizacion),
+                                "tracking_number": tracking_number,
+                                "ticket_type": solicitud.ticket_type,
+                                "priority": prioridad_final,
+                                "department_code": solicitud.department_code or "GENERAL",
+                                "due_date": fecha_limite,
+                                "original_text": solicitud.text,
+                                "sanitized_text": solicitud.sanitized_text,
+                                "external_reference": event.external_reference,
+                                "decision_justification": solicitud.decision_justification,
+                                "now": ahora,
+                            },
                         )
-                        VALUES (
-                            :id_pqr, :id_organizacion, :tracking_number,
-                            :ticket_type, :priority, :department_code,
-                            :due_date, :original_text, :sanitized_text,
-                            :external_reference, :decision_justification,
-                            :now, :now
-                        )
-                        """
-                    ),
-                    {
-                        "id_pqr": id_pqr,
-                        "id_organizacion": str(id_organizacion),
-                        "tracking_number": tracking_number,
-                        "ticket_type": solicitud.ticket_type,
-                        "priority": prioridad_final,
-                        "department_code": solicitud.department_code or "GENERAL",
-                        "due_date": fecha_limite,
-                        "original_text": solicitud.text,
-                        "sanitized_text": solicitud.sanitized_text,
-                        "external_reference": event.external_reference,
-                        "decision_justification": solicitud.decision_justification,
-                        "now": ahora,
-                    },
-                )
+                    else:
+                        raise ex_col
 
                 # HU-20 Tarea 5: Registrar el evento de recepción en el historial (audit_log)
                 db.execute(
@@ -536,15 +582,19 @@ class RecepcionService:
                 fuentes = RecepcionService.obtener_o_generar_fuentes_rag(
                     {**row_dict, "id_organizacion": id_organizacion}, db=db
                 )
+                es_manual = not bool(r["ia_draft_text"] and str(r["ia_draft_text"]).strip())
                 resultados.append(
                     {
                         **row_dict,
                         "id_response": str(r["id_response"]),
                         "id_pqr": str(r["id_pqr"]),
+                        "id_organizacion": str(r.get("id_organizacion") or id_organizacion),
                         "assigned_to": str(r["assigned_to"]) if r["assigned_to"] else None,
                         "reviewed_by_user": str(r["reviewed_by_user"]) if r["reviewed_by_user"] else None,
                         "fuentes_rag": fuentes,
                         "fuentesConsultadas": fuentes,
+                        "es_generacion_manual": es_manual,
+                        "requiere_plantilla_manual": es_manual,
                         "texto_actual": (
                             r["final_approved_text"]
                             or r["edited_text"]
@@ -600,15 +650,19 @@ class RecepcionService:
             fuentes = RecepcionService.obtener_o_generar_fuentes_rag(
                 {**row_dict, "id_organizacion": id_organizacion}, db=db
             )
+            es_manual = not bool(row["ia_draft_text"] and str(row["ia_draft_text"]).strip())
 
             return {
                 **row_dict,
                 "id_response": str(row["id_response"]),
                 "id_pqr": str(row["id_pqr"]),
+                "id_organizacion": str(row.get("id_organizacion") or id_organizacion),
                 "assigned_to": str(row["assigned_to"]) if row["assigned_to"] else None,
                 "reviewed_by_user": str(row["reviewed_by_user"]) if row["reviewed_by_user"] else None,
                 "fuentes_rag": fuentes,
                 "fuentesConsultadas": fuentes,
+                "es_generacion_manual": es_manual,
+                "requiere_plantilla_manual": es_manual,
                 "texto_actual": (
                     row["final_approved_text"]
                     or row["edited_text"]
@@ -628,7 +682,7 @@ class RecepcionService:
                 """
                 SELECT rd.id_response, rd.id_pqr, rd.estado, rd.assigned_to,
                        rd.ia_draft_text, rd.edited_text, rd.final_approved_text,
-                       p.id_organizacion
+                       p.id_organizacion, p.tracking_number
                 FROM response_draft rd
                 JOIN pqr_request p ON p.id_pqr = rd.id_pqr
                 WHERE (rd.id_response = :id_response OR rd.id_pqr = :id_response)
@@ -887,7 +941,22 @@ class RecepcionService:
                     db.rollback()
                 raise
 
-        # Publicar eventos al EventBus fuera de la transacción BD
+        # Enviar correo automático y publicar eventos al EventBus fuera de la transacción BD
+        email_resultado = None
+        try:
+            from app.modules.alerts.email_service import EmailNotificationService
+            email_resultado = EmailNotificationService.enviar_correo_respuesta_aprobada(
+                id_pqr=id_pqr,
+                id_response=real_id_response,
+                id_organizacion=id_organizacion,
+                final_text=texto,
+                tracking_number=row.get("tracking_number"),
+                client_email=row.get("client_email"),
+                client_name=row.get("client_name"),
+            )
+        except Exception as e_mail:
+            logger.warning(f"[Intake] Error al procesar envío de correo al aprobar: {e_mail}")
+
         try:
             event_bus = get_event_bus()
             approved_event = PQRApprovedEvent(
@@ -897,6 +966,9 @@ class RecepcionService:
                 approved_by_user_id=str(usuario["id_user"]),
                 final_text=texto,
                 was_modified=modified,
+                tracking_number=row.get("tracking_number"),
+                client_email=row.get("client_email"),
+                client_name=row.get("client_name"),
             )
             event_bus.publish(approved_event)
 
@@ -925,4 +997,6 @@ class RecepcionService:
             mensaje="Respuesta final persistida y trazabilidad cerrada exitosamente.",
             ia_draft_text=original_text,
             final_approved_text=texto,
+            email_enviado=bool(email_resultado.get("enviado")) if email_resultado else None,
+            email_destinatario=email_resultado.get("destinatario") if email_resultado else None,
         )

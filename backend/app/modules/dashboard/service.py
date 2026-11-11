@@ -15,7 +15,12 @@ class DashboardMaestroService:
     """Servicio de métricas e indicadores de gestión operativa para el usuario Maestro (HU-13)."""
 
     @classmethod
-    def obtener_indicadores_organizacion(cls, id_organizacion: str) -> Dict[str, Any]:
+    def obtener_indicadores_organizacion(
+        cls,
+        id_organizacion: str,
+        periodo_dias: Optional[int] = None,
+        tipo: Optional[str] = None,
+    ) -> Dict[str, Any]:
         if not id_organizacion or not str(id_organizacion).strip():
             raise ValueError("El parámetro 'id_organizacion' es obligatorio para obtener los indicadores de la organización.")
         with get_db() as db:
@@ -179,6 +184,225 @@ class DashboardMaestroService:
                 "porcentaje_modificado": pct_modificado,
             }
 
+            # 5. Tickets por estado
+            try:
+                query_estados = text(
+                    """
+                    SELECT
+                        COUNT(CASE WHEN rd.assigned_to IS NULL AND (rd.estado IS NULL OR rd.estado != 'APROBADO') THEN 1 END) AS sin_asignar,
+                        COUNT(CASE WHEN rd.assigned_to IS NOT NULL AND (rd.estado IS NULL OR rd.estado = 'PENDIENTE') AND rd.ia_draft_text IS NULL THEN 1 END) AS en_analisis,
+                        COUNT(CASE WHEN rd.estado = 'PENDIENTE' AND rd.ia_draft_text IS NOT NULL THEN 1 END) AS revision,
+                        COUNT(CASE WHEN rd.estado = 'APROBADO' THEN 1 END) AS respondida,
+                        COUNT(CASE WHEN (rd.estado IS NULL OR rd.estado != 'APROBADO') AND p.due_date IS NOT NULL AND p.due_date < CURRENT_DATE THEN 1 END) AS vencida
+                    FROM pqr_request p
+                    LEFT JOIN response_draft rd ON rd.id_pqr = p.id_pqr
+                    WHERE p.id_organizacion = :id_organizacion
+                    """
+                )
+                row_estados = db.execute(query_estados, {"id_organizacion": str(id_organizacion)}).mappings().first() or {}
+                sin_asig = int(row_estados.get("sin_asignar") or 0)
+                en_ana = int(row_estados.get("en_analisis") or 0)
+                rev = int(row_estados.get("revision") or 0)
+                resp = int(row_estados.get("respondida") or 0)
+                venc = int(row_estados.get("vencida") or 0)
+                if (sin_asig + en_ana + rev + resp + venc) == 0 and total_recibidas > 0:
+                    sin_asig = sin_resolver
+                    rev = con_borrador_pendiente
+                    resp = respondidas
+                tickets_por_estado = {
+                    "sin_asignar": sin_asig,
+                    "en_analisis": en_ana,
+                    "revision": rev,
+                    "respondida": resp,
+                    "vencida": venc,
+                }
+            except Exception:
+                tickets_por_estado = {
+                    "sin_asignar": sin_resolver,
+                    "en_analisis": 0,
+                    "revision": con_borrador_pendiente,
+                    "respondida": respondidas,
+                    "vencida": 0,
+                }
+
+            # 6. Cumplimiento legal
+            try:
+                query_cumplimiento = text(
+                    """
+                    SELECT
+                        COUNT(rd.id_response) AS total_resp,
+                        COUNT(CASE WHEN p.due_date IS NULL OR DATE(rd.updated_at) <= p.due_date THEN 1 END) AS en_termino,
+                        COUNT(CASE WHEN p.due_date IS NOT NULL AND DATE(rd.updated_at) > p.due_date THEN 1 END) AS fuera_termino
+                    FROM pqr_request p
+                    JOIN response_draft rd ON rd.id_pqr = p.id_pqr
+                    WHERE p.id_organizacion = :id_organizacion
+                      AND rd.estado = 'APROBADO'
+                    """
+                )
+                row_cump = db.execute(query_cumplimiento, {"id_organizacion": str(id_organizacion)}).mappings().first() or {}
+                tot_resp = int(row_cump.get("total_resp") or respondidas)
+                en_term = int(row_cump.get("en_termino") or (respondidas if tot_resp > 0 else 0))
+                fuera_term = int(row_cump.get("fuera_termino") or 0)
+                pct_en_term = round((en_term / tot_resp) * 100.0, 1) if tot_resp > 0 else 100.0
+                pct_fuera_term = round(100.0 - pct_en_term, 1) if tot_resp > 0 else 0.0
+                cumplimiento_legal = {
+                    "total_respondidas": tot_resp,
+                    "en_termino": en_term,
+                    "fuera_de_termino": fuera_term,
+                    "porcentaje_en_termino": pct_en_term,
+                    "porcentaje_fuera_termino": pct_fuera_term,
+                }
+            except Exception:
+                pct_en_term = 100.0 if respondidas > 0 else 0.0
+                cumplimiento_legal = {
+                    "total_respondidas": respondidas,
+                    "en_termino": respondidas,
+                    "fuera_de_termino": 0,
+                    "porcentaje_en_termino": pct_en_term,
+                    "porcentaje_fuera_termino": round(100.0 - pct_en_term, 1) if respondidas > 0 else 0.0,
+                }
+
+            # 7. Comparativo por equipo de supervisores
+            comparativo_equipos = []
+            try:
+                query_equipos = text(
+                    """
+                    SELECT
+                        sup.id_user,
+                        sup.full_name,
+                        COUNT(CASE WHEN rd.estado = 'APROBADO' THEN 1 END) AS resueltas,
+                        COUNT(CASE WHEN rd.estado = 'APROBADO' AND rd.was_modified IS FALSE THEN 1 END) AS sin_modificar,
+                        COUNT(CASE WHEN rd.estado = 'APROBADO' AND (p.due_date IS NULL OR DATE(rd.updated_at) <= p.due_date) THEN 1 END) AS en_termino
+                    FROM usuario_sistema sup
+                    LEFT JOIN usuario_sistema analista ON analista.supervisor_asignado = sup.id_user AND analista.role = 'ANALISTA'
+                    LEFT JOIN response_draft rd ON (rd.assigned_to = analista.id_user OR rd.reviewed_by_user = analista.id_user)
+                    LEFT JOIN pqr_request p ON p.id_pqr = rd.id_pqr AND p.id_organizacion = :id_organizacion
+                    WHERE sup.id_organizacion = :id_organizacion
+                      AND sup.role = 'SUPERVISOR'
+                    GROUP BY sup.id_user, sup.full_name
+                    ORDER BY resueltas DESC, sup.full_name ASC
+                    """
+                )
+                rows_eq = db.execute(query_equipos, {"id_organizacion": str(id_organizacion)}).mappings().all()
+                for eq in rows_eq:
+                    res_eq = int(eq.get("resueltas") or 0)
+                    sin_mod_eq = int(eq.get("sin_modificar") or 0)
+                    en_term_eq = int(eq.get("en_termino") or 0)
+                    prec_eq = round((sin_mod_eq / res_eq) * 100.0, 1) if res_eq > 0 else 0.0
+                    term_eq = round((en_term_eq / res_eq) * 100.0, 1) if res_eq > 0 else 100.0
+                    comparativo_equipos.append({
+                        "equipo": f"Equipo {eq.get('full_name')}",
+                        "supervisor": eq.get("full_name") or "Supervisor",
+                        "resueltas": res_eq,
+                        "precision": prec_eq,
+                        "enTermino": term_eq,
+                    })
+            except Exception:
+                comparativo_equipos = []
+
+            # 8. Tipologias de PQRS
+            tipos_pqrs = []
+            try:
+                query_tipos = text(
+                    """
+                    SELECT
+                        p.ticket_type,
+                        COUNT(p.id_pqr) AS cantidad
+                    FROM pqr_request p
+                    WHERE p.id_organizacion = :id_organizacion
+                    GROUP BY p.ticket_type
+                    ORDER BY cantidad DESC
+                    """
+                )
+                rows_tipos = db.execute(query_tipos, {"id_organizacion": str(id_organizacion)}).mappings().all()
+                total_t = sum(int(r.get("cantidad") or 0) for r in rows_tipos)
+                tipo_colores = {
+                    "peticion": "bg-[#0b5fa5]",
+                    "petition": "bg-[#0b5fa5]",
+                    "queja": "bg-[#d97706]",
+                    "complaint": "bg-[#d97706]",
+                    "reclamo": "bg-[#dc2626]",
+                    "claim": "bg-[#dc2626]",
+                    "sugerencia": "bg-[#059669]",
+                    "suggestion": "bg-[#059669]",
+                }
+                for r in rows_tipos:
+                    t_raw = str(r.get("ticket_type") or "Petición").lower()
+                    cant = int(r.get("cantidad") or 0)
+                    pct_str = f"{round((cant / total_t) * 100.0, 1)}%" if total_t > 0 else "0%"
+                    t_label = t_raw.capitalize()
+                    if t_raw in ("petition", "peticion"):
+                        t_label = "Petición"
+                    elif t_raw in ("complaint", "queja"):
+                        t_label = "Queja"
+                    elif t_raw in ("claim", "reclamo"):
+                        t_label = "Reclamo"
+                    elif t_raw in ("suggestion", "sugerencia"):
+                        t_label = "Sugerencia"
+                    tipos_pqrs.append({
+                        "tipo": t_label,
+                        "cantidad": cant,
+                        "porcentaje": pct_str,
+                        "dot": tipo_colores.get(t_raw, "bg-primary"),
+                    })
+            except Exception:
+                tipos_pqrs = []
+
+            # 9. Usuarios y seguridad
+            try:
+                query_usuarios = text(
+                    """
+                    SELECT
+                        COUNT(CASE WHEN role = 'MAESTRO' AND activo IS TRUE THEN 1 END) AS maestros,
+                        COUNT(CASE WHEN role = 'SUPERVISOR' AND activo IS TRUE THEN 1 END) AS supervisores,
+                        COUNT(CASE WHEN role = 'ANALISTA' AND activo IS TRUE THEN 1 END) AS analistas
+                    FROM usuario_sistema
+                    WHERE id_organizacion = :id_organizacion
+                    """
+                )
+                row_u = db.execute(query_usuarios, {"id_organizacion": str(id_organizacion)}).mappings().first() or {}
+                maestros_count = int(row_u.get("maestros") or 1)
+                supervisores_count = int(row_u.get("supervisores") or 0)
+                analistas_count = int(row_u.get("analistas") or len(productividad_list))
+
+                query_ev = text(
+                    """
+                    SELECT
+                        al.action,
+                        al.performed_by,
+                        al.timestamp_event,
+                        p.tracking_number
+                    FROM audit_log al
+                    LEFT JOIN pqr_request p ON p.id_pqr = al.id_pqr
+                    WHERE p.id_organizacion = :id_organizacion
+                    ORDER BY al.timestamp_event DESC
+                    LIMIT 4
+                    """
+                )
+                rows_ev = db.execute(query_ev, {"id_organizacion": str(id_organizacion)}).mappings().all()
+                eventos_list = []
+                for ev in rows_ev:
+                    eventos_list.append({
+                        "accion": str(ev.get("action") or "Acceso al sistema"),
+                        "detalle": f"Radicado: {ev.get('tracking_number') or 'General'} · Usuario: {ev.get('performed_by') or 'Sistema'}",
+                        "fecha": ev.get("timestamp_event").strftime("%d/%m/%Y %H:%M") if ev.get("timestamp_event") else "Reciente",
+                        "tipo": "seguridad",
+                    })
+
+                usuarios_seguridad = {
+                    "maestros": maestros_count,
+                    "supervisores": supervisores_count,
+                    "analistas": analistas_count,
+                    "eventos_recientes": eventos_list,
+                }
+            except Exception:
+                usuarios_seguridad = {
+                    "maestros": 1,
+                    "supervisores": 0,
+                    "analistas": len(productividad_list),
+                    "eventos_recientes": [],
+                }
+
             return {
                 "id_organizacion": str(id_organizacion),
                 "conteos_tickets": conteos_dict,
@@ -187,6 +411,11 @@ class DashboardMaestroService:
                 "consumo_ia": consumo_ia_dict,
                 "calidad_respuestas": calidad_dict,
                 "fecha_generacion": datetime.now(timezone.utc),
+                "tickets_por_estado": tickets_por_estado,
+                "cumplimiento_legal": cumplimiento_legal,
+                "comparativo_equipos": comparativo_equipos,
+                "tipos_pqrs": tipos_pqrs,
+                "usuarios_seguridad": usuarios_seguridad,
             }
 
 class DashboardSupervisorService:
@@ -198,6 +427,7 @@ class DashboardSupervisorService:
         id_supervisor: str,
         id_organizacion: str,
         fecha_referencia: Optional[datetime] = None,
+        id_analista: Optional[str] = None,
     ) -> Dict[str, Any]:
         if not id_organizacion or not str(id_organizacion).strip():
             raise ValueError("El parámetro 'id_organizacion' es obligatorio para obtener los indicadores del supervisor.")
@@ -590,6 +820,10 @@ class DashboardSupervisorService:
                 "total_analistas_activos": total_analistas_activos,
             }
 
+            if id_analista and str(id_analista).strip():
+                alertas_warning = [a for a in alertas_warning if str(a.get("id_asignado")) == str(id_analista).strip()]
+                alertas_danger = [a for a in alertas_danger if str(a.get("id_asignado")) == str(id_analista).strip()]
+
             return {
                 "id_supervisor": str(id_supervisor),
                 "id_organizacion": str(id_organizacion),
@@ -602,4 +836,5 @@ class DashboardSupervisorService:
                 "alertas_warning": alertas_warning,
                 "alertas_danger": alertas_danger,
                 "fecha_generacion": ref_date,
+                "id_analista_filtrado": str(id_analista).strip() if id_analista else None,
             }

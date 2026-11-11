@@ -10,6 +10,8 @@ from app.modules.organization.schemas import (
     ApiKeyResponse,
     AreaCreateRequest,
     AreaResponse,
+    ConfiguracionEnvioEmailRequest,
+    ConfiguracionEnvioEmailResponse,
 )
 from app.modules.organization.service import OrganizacionService
 from app.modules.security.dependencies import (
@@ -270,6 +272,70 @@ def eliminar_area_por_id(
     return OrganizacionService.eliminar_area(
         id_organizacion=id_organizacion,
         id_area=id_area,
+        usuario=usuario,
+    )
+
+@router.get(
+    "/me/configuracion-envio-email",
+    response_model=ConfiguracionEnvioEmailResponse,
+    summary="Consultar estado del switch de envío automático de correos (HU de notificación)",
+)
+def obtener_mi_configuracion_envio_email(
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    """Retorna si el envío automático de correos está habilitado para mi organización."""
+    return OrganizacionService.obtener_configuracion_envio_email(
+        id_organizacion=str(usuario["id_organizacion"]),
+        usuario=usuario,
+    )
+
+@router.put(
+    "/me/configuracion-envio-email",
+    response_model=ConfiguracionEnvioEmailResponse,
+    summary="Actualizar switch de envío automático de correos (requiere rol Maestro)",
+)
+def actualizar_mi_configuracion_envio_email(
+    solicitud: ConfiguracionEnvioEmailRequest,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    """Habilita o deshabilita el envío automático de correos al aprobar respuestas (rol Maestro)."""
+    exigir_rol(usuario, "MAESTRO")
+    return OrganizacionService.actualizar_configuracion_envio_email(
+        id_organizacion=str(usuario["id_organizacion"]),
+        envio_automatico_email=solicitud.envio_automatico_email,
+        usuario=usuario,
+    )
+
+@router.get(
+    "/{id_organizacion}/configuracion-envio-email",
+    response_model=ConfiguracionEnvioEmailResponse,
+    summary="Consultar switch de envío automático de correos por ID de organización",
+)
+def obtener_configuracion_envio_email_por_id(
+    id_organizacion: str,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_misma_organizacion(id_organizacion, usuario)
+    return OrganizacionService.obtener_configuracion_envio_email(
+        id_organizacion=id_organizacion,
+        usuario=usuario,
+    )
+
+@router.put(
+    "/{id_organizacion}/configuracion-envio-email",
+    response_model=ConfiguracionEnvioEmailResponse,
+    summary="Actualizar switch de envío automático de correos por ID de organización",
+)
+def actualizar_configuracion_envio_email_por_id(
+    id_organizacion: str,
+    solicitud: ConfiguracionEnvioEmailRequest,
+    usuario: dict = Depends(obtener_usuario_actual),
+):
+    exigir_misma_organizacion(id_organizacion, usuario)
+    exigir_rol(usuario, "MAESTRO")
+    return OrganizacionService.actualizar_configuracion_envio_email(
+        id_organizacion=id_organizacion,
+        envio_automatico_email=solicitud.envio_automatico_email,
         usuario=usuario,
     )
 

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import {
-  FiFileText,
   FiZap,
   FiTrash2,
   FiCheck,
@@ -8,6 +7,8 @@ import {
   FiRefreshCw,
   FiClock,
 } from 'react-icons/fi'
+import ConsultedSources from '../../modules/analyst-dashboard/components/ConsultedSources'
+import TemplateSelectorBanner from '../../modules/analyst-dashboard/components/TemplateSelectorBanner'
 
 export default function WorkspacePqrCard({
   activeTab,
@@ -129,24 +130,17 @@ export default function WorkspacePqrCard({
       </div>
 
       {/* FUENTES DEL RAG */}
-      {activePqr.fuentesConsultadas && activePqr.fuentesConsultadas.length > 0 && (
-        <div className="space-y-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-muted">Fuentes Legales Consultadas (RAG):</span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {activePqr.fuentesConsultadas.map((fuente) => (
-              <div key={fuente.id || fuente.titulo} className="p-2.5 border border-border rounded-lg bg-background text-xs space-y-1">
-                <div className="flex items-center gap-1.5 font-bold text-foreground">
-                  <FiFileText className="text-primary text-xs" />
-                  <span className="truncate">{fuente.titulo}</span>
-                </div>
-                <p className="text-[11px] text-muted line-clamp-2 italic">"{fuente.cita || fuente.texto}"</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <ConsultedSources fuentes={activePqr.fuentesConsultadas} />
 
-      {/* BORRADOR GENERADO POR IA */}
+      {/* SELECTOR DE PLANTILLAS EN CASO MANUAL O ASISTIDO */}
+      <TemplateSelectorBanner
+        ticket={activePqr}
+        onApplyTemplate={(txt) => setEditedDraft(txt)}
+        totalSoportes={activePqr?.fuentesConsultadas?.length || 0}
+        esGeneracionManual={activePqr?.esGeneracionManual || !currentDraft}
+      />
+
+      {/* BORRADOR O RESOLUCIÓN */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">

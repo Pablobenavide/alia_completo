@@ -313,11 +313,15 @@ def consultar_bandeja(
             fuentes = RecepcionService.obtener_o_generar_fuentes_rag(
                 {**row_dict, "id_organizacion": id_organizacion}, db=db
             )
+            es_manual = not bool(row["ia_draft_text"] and str(row["ia_draft_text"]).strip())
             tickets_formateados.append(
                 {
                     **row_dict,
+                    "id_organizacion": str(row.get("id_organizacion") or id_organizacion),
                     "fuentes_rag": fuentes,
                     "fuentesConsultadas": fuentes,
+                    "es_generacion_manual": es_manual,
+                    "requiere_plantilla_manual": es_manual,
                     "texto_respuesta": (
                         row["final_approved_text"]
                         or row["edited_text"]

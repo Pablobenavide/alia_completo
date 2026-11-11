@@ -76,8 +76,7 @@ class PersistenciaService:
         """
         if not id_pqr or not str(id_pqr).strip():
             raise ValueError("El parámetro 'id_pqr' es obligatorio.")
-        if not ia_draft_text or not str(ia_draft_text).strip():
-            raise ValueError("El borrador de la IA no puede estar vacío.")
+        ia_draft_text_val = str(ia_draft_text) if ia_draft_text is not None else ""
 
         id_response = str(uuid.uuid4())
         id_metric = str(uuid.uuid4())
@@ -99,12 +98,12 @@ class PersistenciaService:
                     """
                 )
                 existing = db.execute(check_query, {"id_pqr": str(id_pqr)}).mappings().first()
-                if existing and existing.get("ia_draft_text"):
+                if existing and existing.get("ia_draft_text") and str(existing.get("ia_draft_text")).strip():
                     raise DraftAlreadySavedError(
                         f"El borrador de la IA para la PQR {id_pqr} ya fue guardado previamente y nunca se puede sobrescribir."
                     )
 
-                # 2. Insertar borrador inicial generado por IA (Tarea 2: Marcar como pendiente de revisión)
+                # 2. Insertar borrador inicial generado por IA o caso para redacción manual
                 db.execute(
                     text(
                         """
@@ -121,7 +120,7 @@ class PersistenciaService:
                     {
                         "id_response": id_response,
                         "id_pqr": str(id_pqr),
-                        "ia_draft_text": ia_draft_text,
+                        "ia_draft_text": ia_draft_text_val,
                         "assigned_to": (
                             str(assigned_to_user_id) if assigned_to_user_id else None
                         ),
@@ -154,16 +153,29 @@ class PersistenciaService:
                 )
 
                 # 4. Tarea 4: Registrar el evento en el historial
-                db.execute(
-                    text(
-                        """
-                        INSERT INTO audit_log (id_pqr, id_response, action, performed_by, timestamp_event)
-                        VALUES (:id_pqr, :id_response, 'LLM_GENERATED', 'SISTEMA_IA', now()),
-                               (:id_pqr, :id_response, 'DRAFT_SAVED', 'SISTEMA_IA', now())
-                        """
-                    ),
-                    {"id_pqr": str(id_pqr), "id_response": id_response},
-                )
+                es_manual = (ai_model_version == "manual-fallback") or not bool(ia_draft_text_val.strip())
+                if es_manual:
+                    db.execute(
+                        text(
+                            """
+                            INSERT INTO audit_log (id_pqr, id_response, action, performed_by, timestamp_event)
+                            VALUES (:id_pqr, :id_response, 'LLM_FAILED', 'MOTOR_RAG', now()),
+                                   (:id_pqr, :id_response, 'DRAFT_SAVED', 'SISTEMA_IA', now())
+                            """
+                        ),
+                        {"id_pqr": str(id_pqr), "id_response": id_response},
+                    )
+                else:
+                    db.execute(
+                        text(
+                            """
+                            INSERT INTO audit_log (id_pqr, id_response, action, performed_by, timestamp_event)
+                            VALUES (:id_pqr, :id_response, 'LLM_GENERATED', 'SISTEMA_IA', now()),
+                                   (:id_pqr, :id_response, 'DRAFT_SAVED', 'SISTEMA_IA', now())
+                            """
+                        ),
+                        {"id_pqr": str(id_pqr), "id_response": id_response},
+                    )
 
                 if assigned_to_user_id:
                     db.execute(
@@ -189,7 +201,7 @@ class PersistenciaService:
                     """
                 )
                 verified = db.execute(verify_query, {"id_response": id_response}).mappings().first()
-                if not verified or not verified.get("ia_draft_text"):
+                if not verified or (not es_manual and not verified.get("ia_draft_text")):
                     raise DraftConfirmationError(
                         f"No se pudo confirmar el guardado exitoso del borrador para la PQR {id_pqr}."
                     )
@@ -748,6 +760,9 @@ class PersistenciaService:
                 approved_by_user_id=str(usuario["id_user"]),
                 final_text=texto,
                 was_modified=modified,
+                tracking_number=row.get("tracking_number"),
+                client_email=row.get("client_email"),
+                client_name=row.get("client_name"),
             )
             bus = get_event_bus()
             bus.publish(event)

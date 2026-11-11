@@ -1,6 +1,6 @@
 import { etiquetasSemanas } from '../data/supervisorDashboardMock'
 
-export default function ProductivityChart({ etiquetas, tendencia }) {
+export default function ProductivityChart({ etiquetas, tendencia, periodo = '8' }) {
   const labels = etiquetas || etiquetasSemanas
   const data = tendencia || []
 
@@ -24,7 +24,7 @@ export default function ProductivityChart({ etiquetas, tendencia }) {
       <div className="flex justify-between items-start mb-8">
         <div>
           <h3 className="font-bold text-foreground text-sm">Productividad y precisión IA</h3>
-          <p className="text-xs text-muted font-medium mt-1">Evolución de las últimas 8 semanas</p>
+          <p className="text-xs text-muted font-medium mt-1">Evolución de las últimas {periodo} semanas</p>
         </div>
         <div className="flex gap-4">
           <span className="text-xs font-bold text-muted flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-primary"></span> Tickets</span>

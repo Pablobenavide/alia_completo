@@ -44,6 +44,20 @@ export async function eliminarArea(idArea) {
   return response.data
 }
 
+// Obtiene el estado del switch de envío automático de correos de la organización.
+export async function obtenerConfiguracionEnvioEmail() {
+  const response = await apiClient.get(ENDPOINTS.organizaciones.configuracionEnvioEmail)
+  return response.data
+}
+
+// Actualiza el estado del switch de envío automático de correos (habilitar o deshabilitar).
+export async function guardarConfiguracionEnvioEmail(envioAutomaticoEmail) {
+  const response = await apiClient.put(ENDPOINTS.organizaciones.configuracionEnvioEmail, {
+    envio_automatico_email: Boolean(envioAutomaticoEmail),
+  })
+  return response.data
+}
+
 export default {
   obtenerMiOrganization,
   obtenerRegulatoryFramework,
@@ -51,4 +65,6 @@ export default {
   obtenerAreas,
   crearArea,
   eliminarArea,
+  obtenerConfiguracionEnvioEmail,
+  guardarConfiguracionEnvioEmail,
 }

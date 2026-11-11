@@ -12,6 +12,7 @@ from app.modules.persistence.event_handlers import (
     handle_draft_generated_persistence,
     handle_pqr_approved_persistence,
 )
+from app.modules.alerts.email_service import handle_pqr_approved_email
 
 logger = logging.getLogger(__name__)
 
@@ -30,5 +31,8 @@ def registrar_manejadores_eventos() -> None:
 
     # 4. Persistencia & Cierre de trazabilidad (Segundo guardado - HU-26)
     bus.subscribe(PQRApprovedEvent, handle_pqr_approved_persistence)
+
+    # 5. Envío automático de correo con la respuesta aprobada
+    bus.subscribe(PQRApprovedEvent, handle_pqr_approved_email)
 
     logger.info("[EventBus] Todos los manejadores de eventos modulares han sido registrados.")

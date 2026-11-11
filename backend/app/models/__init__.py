@@ -11,6 +11,7 @@ from app.models.audit_log import AuditLog
 from app.models.knowledge_document import DocumentoBaseConocimiento
 from app.models.llm_usage_metrics import LLMUsageMetrics
 from app.models.processed_external_event import ProcessedExternalEvent
+from app.models.password_reset_token import PasswordResetToken
 
 __all__ = [
     "Base",
@@ -27,4 +28,5 @@ __all__ = [
     "DocumentoBaseConocimiento",
     "LLMUsageMetrics",
     "ProcessedExternalEvent",
+    "PasswordResetToken",
 ]

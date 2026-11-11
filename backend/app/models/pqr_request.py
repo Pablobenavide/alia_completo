@@ -31,6 +31,8 @@ class PQRRequest(Base):
     department_code = Column(Text, nullable=True)
     due_date = Column(Date, nullable=True)
     original_text = Column(Text, nullable=True)
+    client_name = Column(Text, nullable=True)
+    client_email = Column(Text, nullable=True)
     external_reference = Column(Text, nullable=True)
     sanitized_text = Column(Text, nullable=True)
     decision_justification = Column(Text, nullable=True)

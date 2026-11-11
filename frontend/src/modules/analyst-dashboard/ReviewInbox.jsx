@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import InboxHeader from './components/InboxHeader'
 import TicketDetail from './components/TicketDetail'
-import ConsultedSources from './components/ConsultedSources'
+import { ConsultedSourcesModal } from './components/ConsultedSources'
 import AiDraftPanel from './components/AiDraftPanel'
 import UpToDateInbox from './components/UpToDateInbox'
 import { useActivePQR, useApproveAndAssignNextPQR, fetchNextPQRFromDB } from '../../hooks/usePQRs'
@@ -47,29 +47,46 @@ function VistaTicketActivo({
   isExiting,
   deshabilitado,
 }) {
+  const [modalSoportesAbierto, setModalSoportesAbierto] = useState(false)
+  const fuentes = ticket?.fuentesConsultadas || []
+
   return (
-    <div
-      className={`grid grid-cols-1 lg:grid-cols-12 gap-8 items-start transition-opacity duration-300 ${
-        isExiting ? 'animate-zoom-out' : 'animate-zoom-in'
-      } ${deshabilitado ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}
-    >
-      <div className="lg:col-span-5 flex flex-col gap-6">
-        <TicketDetail ticket={ticket} />
-        <ConsultedSources fuentes={ticket?.fuentesConsultadas} />
+    <>
+      <div
+        className={`grid grid-cols-1 lg:grid-cols-12 gap-8 items-start transition-opacity duration-300 ${
+          isExiting ? 'animate-zoom-out' : 'animate-zoom-in'
+        } ${deshabilitado ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}
+      >
+        <div className="lg:col-span-5 flex flex-col gap-6">
+          <TicketDetail
+            ticket={ticket}
+            onOpenSoportes={() => setModalSoportesAbierto(true)}
+            totalSoportes={fuentes.length}
+          />
+        </div>
+
+        <div className="lg:col-span-7">
+          <AiDraftPanel
+            ticket={ticket}
+            respuesta={response}
+            onCambiarRespuesta={onCambiarRespuesta}
+            hayCambios={hayCambios}
+            editado={editado}
+            onGuardar={onGuardar}
+            onEnviar={onEnviar}
+            cargando={cargando}
+            onOpenSoportes={() => setModalSoportesAbierto(true)}
+            totalSoportes={fuentes.length}
+          />
+        </div>
       </div>
 
-      <div className="lg:col-span-7">
-        <AiDraftPanel
-          respuesta={response}
-          onCambiarRespuesta={onCambiarRespuesta}
-          hayCambios={hayCambios}
-          editado={editado}
-          onGuardar={onGuardar}
-          onEnviar={onEnviar}
-          cargando={cargando}
-        />
-      </div>
-    </div>
+      <ConsultedSourcesModal
+        isOpen={modalSoportesAbierto}
+        onClose={() => setModalSoportesAbierto(false)}
+        fuentes={fuentes}
+      />
+    </>
   )
 }
 

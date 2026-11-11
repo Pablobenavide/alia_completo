@@ -440,35 +440,77 @@ class RAGOrchestrationService:
 
         # 3. Invocar al LLM con timeout, reintentos y telemetría de consumo
         inicio_llm = time.perf_counter()
-        if hasattr(self.llm, "generar_respuesta"):
-            llm_response = await self.llm.generar_respuesta(mensajes)
-            respuesta_cruda = llm_response.content
-            tokens_entrada = llm_response.usage.prompt_tokens
-            tokens_salida = llm_response.usage.completion_tokens
-            latencia_llm_ms = llm_response.usage.latency_ms
-            modelo_usado = llm_response.usage.model_name
-        else:
-            timeout_sec = getattr(settings, "llm_timeout_seconds", 120.0)
-            respuesta_llm = await asyncio.wait_for(
-                self.llm.achat(mensajes),
-                timeout=timeout_sec,
-            )
-            latencia_llm_ms = round((time.perf_counter() - inicio_llm) * 1000)
-            if hasattr(respuesta_llm, "message") and hasattr(respuesta_llm.message, "content"):
-                respuesta_cruda = respuesta_llm.message.content or ""
+        llm_disponible = True
+        llm_data = {}
+        decision = "manual"
+        tokens_entrada = 0
+        tokens_salida = 0
+        latencia_llm_ms = 0
+        modelo_usado = "manual-fallback"
+
+        try:
+            if hasattr(self.llm, "generar_respuesta"):
+                llm_response = await self.llm.generar_respuesta(mensajes)
+                respuesta_cruda = llm_response.content
+                tokens_entrada = llm_response.usage.prompt_tokens
+                tokens_salida = llm_response.usage.completion_tokens
+                latencia_llm_ms = llm_response.usage.latency_ms
+                modelo_usado = llm_response.usage.model_name
             else:
-                respuesta_cruda = str(respuesta_llm)
+                timeout_sec = getattr(settings, "llm_timeout_seconds", 120.0)
+                respuesta_llm = await asyncio.wait_for(
+                    self.llm.achat(mensajes),
+                    timeout=timeout_sec,
+                )
+                latencia_llm_ms = round((time.perf_counter() - inicio_llm) * 1000)
+                if hasattr(respuesta_llm, "message") and hasattr(respuesta_llm.message, "content"):
+                    respuesta_cruda = respuesta_llm.message.content or ""
+                else:
+                    respuesta_cruda = str(respuesta_llm)
 
-            tokens_entrada = self._estimar_tokens(prompt_sistema, prompt_usuario)
-            tokens_salida = self._estimar_tokens(respuesta_cruda)
-            modelo_usado = "desconocido"
-            if hasattr(self.llm, "metadata") and hasattr(self.llm.metadata, "model_name"):
-                modelo_usado = self.llm.metadata.model_name
-            elif hasattr(self.llm, "model"):
-                modelo_usado = self.llm.model
+                tokens_entrada = self._estimar_tokens(prompt_sistema, prompt_usuario)
+                tokens_salida = self._estimar_tokens(respuesta_cruda)
+                modelo_usado = "desconocido"
+                if hasattr(self.llm, "metadata") and hasattr(self.llm.metadata, "model_name"):
+                    modelo_usado = self.llm.metadata.model_name
+                elif hasattr(self.llm, "model"):
+                    modelo_usado = self.llm.model
 
-        # 4. Parsear la respuesta estructurada del LLM
-        llm_data, decision = _parsear_respuesta_llm(respuesta_cruda)
+            # 4. Parsear la respuesta estructurada del LLM
+            llm_data, decision = _parsear_respuesta_llm(respuesta_cruda)
+        except Exception as exc:
+            llm_disponible = False
+            latencia_llm_ms = round((time.perf_counter() - inicio_llm) * 1000)
+            logger.warning(
+                f"[Motor RAG] API de LLM externo no disponible o con fallo para PQR org={id_organizacion}: "
+                f"{type(exc).__name__}: {exc}. Preservando {contexto.total_fragmentos} soportes "
+                f"encontrados y pasando caso al asesor analista para generación manual."
+            )
+            advertencias.append(
+                f"API de LLM externo no disponible ({type(exc).__name__}). Soportes recuperados "
+                f"({contexto.total_fragmentos} fuentes) remitidos al asesor analista para selección de plantilla y redacción manual."
+            )
+            return ResultadoBorradorPQR(
+                borrador="",
+                contexto_utilizado=contexto,
+                id_organizacion=id_organizacion,
+                advertencias=advertencias,
+                tokens_estimados={
+                    "entrada": 0,
+                    "salida": 0,
+                    "total": 0,
+                    "contexto_chunks": contexto.total_fragmentos,
+                },
+                metadata_generacion={
+                    "decision": "manual",
+                    "modelo_usado": "manual-fallback",
+                    "latencia_ms": latencia_llm_ms,
+                    "llm_disponible": False,
+                    "requiere_plantilla_manual": True,
+                    "error_llm": str(exc),
+                },
+            )
+
         borrador = ""
 
         # 5. Aplicar plantilla institucional si existe para esta organización y decisión

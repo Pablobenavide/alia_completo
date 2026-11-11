@@ -32,6 +32,45 @@ class CalidadRespuestasResponse(BaseModel):
     porcentaje_sin_modificar: float = Field(..., description="Porcentaje aprobado sin cambios humanos")
     porcentaje_modificado: float = Field(..., description="Porcentaje aprobado con cambios humanos")
 
+class TicketsPorEstadoResponse(BaseModel):
+    sin_asignar: int = 0
+    en_analisis: int = 0
+    revision: int = 0
+    respondida: int = 0
+    vencida: int = 0
+
+class CumplimientoLegalResponse(BaseModel):
+    total_respondidas: int = 0
+    en_termino: int = 0
+    fuera_de_termino: int = 0
+    porcentaje_en_termino: float = 0.0
+    porcentaje_fuera_termino: float = 0.0
+
+class ComparativoEquipoItem(BaseModel):
+    equipo: str
+    supervisor: str
+    resueltas: int = 0
+    precision: float = 0.0
+    enTermino: float = 0.0
+
+class PqrTipologiaItem(BaseModel):
+    tipo: str
+    cantidad: int = 0
+    porcentaje: str = "0%"
+    dot: str = "bg-primary"
+
+class EventoSeguridadItem(BaseModel):
+    accion: str
+    detalle: str
+    fecha: str
+    tipo: str = "acceso"
+
+class UsuariosSeguridadResponse(BaseModel):
+    maestros: int = 0
+    supervisores: int = 0
+    analistas: int = 0
+    eventos_recientes: List[EventoSeguridadItem] = Field(default_factory=list)
+
 class DashboardMaestroResponse(BaseModel):
     id_organizacion: str
     conteos_tickets: ConteoTicketsResponse
@@ -40,6 +79,11 @@ class DashboardMaestroResponse(BaseModel):
     consumo_ia: ConsumoIAResponse
     calidad_respuestas: CalidadRespuestasResponse
     fecha_generacion: datetime
+    tickets_por_estado: Optional[TicketsPorEstadoResponse] = Field(default_factory=TicketsPorEstadoResponse)
+    cumplimiento_legal: Optional[CumplimientoLegalResponse] = Field(default_factory=CumplimientoLegalResponse)
+    comparativo_equipos: List[ComparativoEquipoItem] = Field(default_factory=list)
+    tipos_pqrs: List[PqrTipologiaItem] = Field(default_factory=list)
+    usuarios_seguridad: Optional[UsuariosSeguridadResponse] = Field(default_factory=UsuariosSeguridadResponse)
 
 class EstadisticasAnalistaSupervisor(BaseModel):
     id_analista: str
@@ -108,4 +152,4 @@ class DashboardSupervisorResponse(BaseModel):
     alertas_warning: List[AlertasCumplimientoItem]
     alertas_danger: List[AlertasCumplimientoItem]
     fecha_generacion: datetime
-
+    id_analista_filtrado: Optional[str] = None

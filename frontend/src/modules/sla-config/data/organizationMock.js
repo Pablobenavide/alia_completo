@@ -112,4 +112,5 @@ export const clavesLocalStorage = (idOrganization) => ({
   sla: `pqr-sla-${idOrganization}`,
   marcoRegulatorio: `pqr-marco-regulatorio-${idOrganization}`,
   areas: `pqr-areas-${idOrganization}`,
+  envioEmail: `pqr-envio-email-${idOrganization}`,
 })

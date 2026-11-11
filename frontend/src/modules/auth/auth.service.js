@@ -30,13 +30,35 @@ export async function logout() {
   return apiClient.post(ENDPOINTS.auth.logout)
 }
 
+export async function solicitarTokenRestablecimiento(email) {
+  const { data } = await apiClient.post(ENDPOINTS.auth.solicitarToken, {
+    email: email.trim().toLowerCase(),
+  })
+  return data
+}
+
+export async function verificarTokenRestablecimiento({ email, token }) {
+  const { data } = await apiClient.post(ENDPOINTS.auth.verificarToken, {
+    email: email.trim().toLowerCase(),
+    token: token.trim(),
+  })
+  return data
+}
+
 export async function restablecerContrasena({ email, token, newPassword }) {
   const { data } = await apiClient.post(ENDPOINTS.auth.resetPassword, {
-    email,
-    token,
+    email: email.trim().toLowerCase(),
+    token: token.trim(),
     new_password: newPassword,
   })
   return data
 }
 
-export default { login, obtenerUsuarioActual, logout, restablecerContrasena }
+export default {
+  login,
+  obtenerUsuarioActual,
+  logout,
+  solicitarTokenRestablecimiento,
+  verificarTokenRestablecimiento,
+  restablecerContrasena,
+}

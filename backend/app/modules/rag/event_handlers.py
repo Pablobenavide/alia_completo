@@ -44,29 +44,63 @@ async def handle_pqr_sanitized_rag(event: PQRSanitizedEvent) -> None:
         logger.warning(f"[Motor RAG] Advertencia al registrar RAG_SEARCH en auditoría: {ex_audit}")
 
     tipo_solicitud = MAPEO_TICKET_TYPES.get(event.ticket_type, "peticion")
-    try:
-        service = await asyncio.to_thread(RAGOrchestrationService)
-    except RuntimeError:
-        service = RAGOrchestrationService()
     started_at = perf_counter()
 
     vars_sis = event.variables_sistema or {}
     cedula_sol = vars_sis.get("cedula_solicitante") or vars_sis.get("cedula")
     email_sol = vars_sis.get("correo_solicitante") or vars_sis.get("email")
 
-    resultado = await service.generar_borrador_respuesta(
-        texto_pqr=event.sanitized_text,
-        id_organizacion=event.id_organizacion,
-        area=event.department_code,
-        tipo_solicitud=tipo_solicitud,
-        variables_sistema=event.variables_sistema,
-        external_reference=event.external_reference,
-        tracking_number=event.tracking_number,
-        cedula=cedula_sol,
-        email=email_sol,
-    )
+    try:
+        try:
+            service = await asyncio.to_thread(RAGOrchestrationService)
+        except RuntimeError:
+            service = RAGOrchestrationService()
 
-    decision = resultado.metadata_generacion["decision"]
+        resultado = await service.generar_borrador_respuesta(
+            texto_pqr=event.sanitized_text,
+            id_organizacion=event.id_organizacion,
+            area=event.department_code,
+            tipo_solicitud=tipo_solicitud,
+            variables_sistema=event.variables_sistema,
+            external_reference=event.external_reference,
+            tracking_number=event.tracking_number,
+            cedula=cedula_sol,
+            email=email_sol,
+        )
+    except Exception as exc_rag:
+        logger.warning(
+            f"[Motor RAG] Excepción durante ejecución de RAG para PQR {event.tracking_number}: {exc_rag}. "
+            f"Conmutando a asignación manual con soportes."
+        )
+        from app.modules.rag.retriever import RAGContextRetriever, ContextoNormativo
+        try:
+            retriever = RAGContextRetriever()
+            contexto = await asyncio.to_thread(
+                retriever.buscar_contexto,
+                query=event.sanitized_text,
+                id_organizacion=event.id_organizacion,
+                area=event.department_code,
+                tipo_solicitud=tipo_solicitud,
+                external_reference=event.external_reference,
+                tracking_number=event.tracking_number,
+                cedula=cedula_sol,
+                email=email_sol,
+            )
+        except Exception as ex_ctx:
+            logger.warning(f"[Motor RAG] No se pudo recuperar contexto normativo en fallback: {ex_ctx}")
+            contexto = ContextoNormativo()
+
+        from app.modules.rag.service import ResultadoBorradorPQR
+        resultado = ResultadoBorradorPQR(
+            borrador="",
+            contexto_utilizado=contexto,
+            id_organizacion=event.id_organizacion,
+            advertencias=[f"API de LLM no disponible ({type(exc_rag).__name__}). Caso asignado a analista con soportes."],
+            tokens_estimados={"entrada": 0, "salida": 0, "total": 0, "contexto_chunks": getattr(contexto, "total_fragmentos", 0)},
+            metadata_generacion={"decision": "manual", "modelo_usado": "manual-fallback", "llm_disponible": False, "requiere_plantilla_manual": True},
+        )
+
+    decision = resultado.metadata_generacion.get("decision", "manual")
 
     tokens_in = resultado.tokens_estimados.get("entrada", 0)
     tokens_out = resultado.tokens_estimados.get("salida", 0)

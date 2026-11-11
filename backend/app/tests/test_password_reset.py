@@ -6,6 +6,8 @@ from fastapi import HTTPException
 
 from app.api.v1.endpoints import auth, users
 from app.core.config import settings
+from app.core.email import EmailService
+import hashlib
 
 ID_MAESTRO = UUID("00000000-0000-0000-0000-000000000001")
 ID_OTRO_MAESTRO = UUID("00000000-0000-0000-0000-000000000002")
@@ -31,9 +33,10 @@ class Resultado:
         return self.rows
 
 class FakeDB:
-    def __init__(self, target_user=None, history_rows=None):
+    def __init__(self, target_user=None, history_rows=None, token_row=None):
         self.target_user = target_user
         self.history_rows = history_rows or []
+        self.token_row = token_row
         self.statements = []
         self.committed = False
 
@@ -44,6 +47,8 @@ class FakeDB:
             return Resultado(row=self.target_user)
         if "FROM password_reset_history" in sql:
             return Resultado(rows=self.history_rows)
+        if "FROM password_reset_token" in sql:
+            return Resultado(row=self.token_row)
         return Resultado()
 
     def commit(self):
@@ -377,3 +382,127 @@ def test_supervisor_restablece_contrasena_con_id_user_string(monkeypatch):
 
     assert res["id_usuario"] == str(ID_ANALISTA_ASIGNADO)
     assert db.committed is True
+
+
+def test_solicitar_token_restablecimiento_maestro_exitoso_envia_correo(monkeypatch):
+    """Verifica que solicitar token para un maestro activo guarde el token en BD y envíe el correo."""
+    EmailService.limpiar_historial()
+    db = FakeDB(
+        target_user={
+            "id_user": ID_MAESTRO,
+            "full_name": "Administrador Principal",
+            "email": "maestro@empresa.com",
+            "role": "MAESTRO",
+            "activo": True,
+        }
+    )
+    monkeypatch.setattr(auth, "get_db", lambda: db_context(db))
+
+    req = auth.SolicitarTokenResetRequest(email="maestro@empresa.com")
+    resp = auth.solicitar_token_restablecimiento(req)
+
+    assert "código de verificación" in resp.message
+    assert resp.email == "maestro@empresa.com"
+    assert db.committed is True
+
+    # Verificar que se invalidaron tokens previos
+    update_prev = next(p for sql, p in db.statements if "UPDATE password_reset_token" in sql)
+    assert update_prev["id_usuario"] == ID_MAESTRO
+
+    # Verificar inserción del nuevo token en la BD
+    insert_token = next(p for sql, p in db.statements if "INSERT INTO password_reset_token" in sql)
+    assert insert_token["id_usuario"] == ID_MAESTRO
+    assert insert_token["email"] == "maestro@empresa.com"
+    token_generado = insert_token["token_plano"]
+    assert len(token_generado) == 6
+    assert token_generado.isdigit()
+    assert insert_token["token_hash"] == hashlib.sha256(token_generado.encode("utf-8")).hexdigest()
+
+    # Verificar envío del correo electrónico
+    ultimo_correo = EmailService.obtener_ultimo_correo()
+    assert ultimo_correo is not None
+    assert ultimo_correo["destinatario"] == "maestro@empresa.com"
+    assert ultimo_correo["nombre_usuario"] == "Administrador Principal"
+    assert ultimo_correo["token"] == token_generado
+    assert "Código para restablecer su contraseña" in ultimo_correo["asunto"]
+    assert token_generado in ultimo_correo["html"]
+    assert token_generado in ultimo_correo["texto"]
+
+
+def test_solicitar_token_restablecimiento_usuario_no_existente_o_inactivo(monkeypatch):
+    """Verifica que si no existe cuenta maestra activa se retorne HTTP 404."""
+    db = FakeDB(target_user=None)
+    monkeypatch.setattr(auth, "get_db", lambda: db_context(db))
+
+    req = auth.SolicitarTokenResetRequest(email="desconocido@empresa.com")
+    with pytest.raises(HTTPException) as exc_info:
+        auth.solicitar_token_restablecimiento(req)
+
+    assert exc_info.value.status_code == 404
+    assert "No se encontró una cuenta maestra activa" in exc_info.value.detail
+
+
+def test_verificar_token_restablecimiento_dinamico_e_invalido(monkeypatch):
+    """Verifica validación de tokens dinámicos en base de datos."""
+    db_valido = FakeDB(
+        token_row={
+            "id_token": UUID("33333333-3333-3333-3333-333333333333"),
+            "id_usuario": ID_MAESTRO,
+            "expira_en": datetime.now(timezone.utc),
+            "utilizado": False,
+        }
+    )
+    monkeypatch.setattr(auth, "get_db", lambda: db_context(db_valido))
+
+    req_valido = auth.VerificarTokenResetRequest(
+        email="maestro@empresa.com",
+        token="654321",
+    )
+    res_valido = auth.verificar_token_restablecimiento(req_valido)
+    assert res_valido.valido is True
+
+    # Caso token no encontrado o expirado en BD
+    db_invalido = FakeDB(token_row=None)
+    monkeypatch.setattr(auth, "get_db", lambda: db_context(db_invalido))
+    with pytest.raises(HTTPException) as exc_info:
+        auth.verificar_token_restablecimiento(req_valido)
+    assert exc_info.value.status_code == 400
+    assert "no es válido o ha expirado" in exc_info.value.detail
+
+
+def test_restablecer_contrasena_con_token_dinamico_correo(monkeypatch):
+    """Verifica el restablecimiento exitoso usando un token dinámico de correo y su consumo."""
+    id_token = UUID("44444444-4444-4444-4444-444444444444")
+    db = FakeDB(
+        target_user={
+            "id_user": ID_MAESTRO,
+            "role": "MAESTRO",
+            "activo": True,
+        },
+        token_row={
+            "id_token": id_token,
+            "id_usuario": ID_MAESTRO,
+            "expira_en": datetime.now(timezone.utc),
+            "utilizado": False,
+        },
+    )
+    monkeypatch.setattr(auth, "get_db", lambda: db_context(db))
+
+    req = auth.RestablecerContrasenaRequest(
+        email="maestro@empresa.com",
+        token="789012",
+        new_password="NuevaClaveMaestro2026*",
+    )
+    res = auth.restablecer_contrasena(req)
+    assert "restablecida" in res["message"]
+    assert db.committed is True
+
+    # Verificar que el token fue marcado como utilizado
+    update_token = next(p for sql, p in db.statements if "UPDATE password_reset_token" in sql)
+    assert update_token["id_token"] == id_token
+
+    # Verificar actualización de contraseña y revocación de sesión
+    update_user = next(p for sql, p in db.statements if "UPDATE usuario_sistema" in sql)
+    assert update_user["id_user"] == ID_MAESTRO
+    update_session = next(p for sql, p in db.statements if "UPDATE auth_session" in sql)
+    assert update_session["id_user"] == ID_MAESTRO

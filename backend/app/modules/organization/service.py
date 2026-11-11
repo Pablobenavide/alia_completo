@@ -238,7 +238,8 @@ class OrganizacionService:
                     """
                     SELECT id_organizacion, nombre_organizacion, segmento_industria,
                            id_formulario, estado_vinculo_formulario,
-                           entidades_regulatorias, entidad_regulatoria, api_key, fecha_creacion
+                           entidades_regulatorias, entidad_regulatoria, api_key,
+                           envio_automatico_email, fecha_creacion
                     FROM organizacion
                     WHERE id_organizacion = :id_org
                     """
@@ -276,6 +277,11 @@ class OrganizacionService:
                 "entidades_regulatorias": entidades_list,
                 "entidad_regulatoria": entidad_reg,
                 "api_key": org.get("api_key"),
+                "envio_automatico_email": bool(
+                    org.get("envio_automatico_email")
+                    if org.get("envio_automatico_email") is not None
+                    else True
+                ),
                 "fecha_creacion": (
                     org["fecha_creacion"].isoformat()
                     if org["fecha_creacion"]
@@ -655,4 +661,91 @@ class OrganizacionService:
             "message": f"Área '{area['nombre']}' eliminada exitosamente.",
             "id_area": str(area["id_area"]),
             "codigo": area["codigo"],
+        }
+
+    @classmethod
+    def obtener_configuracion_envio_email(
+        cls, id_organizacion: str, usuario: dict
+    ) -> Dict[str, Any]:
+        """Consulta el estado del switch de envío automático de correos de la organización."""
+        if not id_organizacion or not str(id_organizacion).strip():
+            raise ValueError("El parámetro 'id_organizacion' es obligatorio.")
+        exigir_misma_organizacion(id_organizacion, usuario)
+
+        with get_db() as db:
+            org = db.execute(
+                text(
+                    """
+                    SELECT id_organizacion, envio_automatico_email
+                    FROM organizacion
+                    WHERE id_organizacion = :id_org
+                    """
+                ),
+                {"id_org": str(usuario["id_organizacion"])},
+            ).mappings().first()
+
+            if not org:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Organización no encontrada.",
+                )
+
+            habilitado = org.get("envio_automatico_email")
+            if habilitado is None:
+                habilitado = True
+
+            return {
+                "status": "success",
+                "id_organizacion": str(id_organizacion),
+                "envio_automatico_email": bool(habilitado),
+            }
+
+    @classmethod
+    def actualizar_configuracion_envio_email(
+        cls, id_organizacion: str, envio_automatico_email: bool, usuario: dict
+    ) -> Dict[str, Any]:
+        """Actualiza el switch para habilitar o deshabilitar el envío automático de correos (requiere Maestro)."""
+        if not id_organizacion or not str(id_organizacion).strip():
+            raise ValueError("El parámetro 'id_organizacion' es obligatorio.")
+        exigir_misma_organizacion(id_organizacion, usuario)
+
+        with get_db() as db:
+            org = db.execute(
+                text("SELECT id_organizacion FROM organizacion WHERE id_organizacion = :id_org"),
+                {"id_org": str(usuario["id_organizacion"])},
+            ).mappings().first()
+
+            if not org:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Organización no encontrada.",
+                )
+
+            db.execute(
+                text(
+                    """
+                    UPDATE organizacion
+                    SET envio_automatico_email = :habilitado
+                    WHERE id_organizacion = :id_org
+                    """
+                ),
+                {
+                    "id_org": str(id_organizacion),
+                    "habilitado": bool(envio_automatico_email),
+                },
+            )
+            if hasattr(db, "commit") and callable(getattr(db, "commit")):
+                db.commit()
+
+        estado_txt = "habilitado" if envio_automatico_email else "deshabilitado"
+        logger.info(
+            f"[OrganizacionService] Envío automático de correo {estado_txt} para organización "
+            f"{id_organizacion} por usuario {usuario.get('id_user')}."
+        )
+
+        return {
+            "status": "success",
+            "message": f"Envío automático de respuestas por correo {estado_txt} exitosamente.",
+            "id_organizacion": str(id_organizacion),
+            "envio_automatico_email": bool(envio_automatico_email),
         }

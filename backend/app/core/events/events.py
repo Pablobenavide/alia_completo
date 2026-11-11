@@ -75,3 +75,6 @@ class PQRApprovedEvent(BaseEvent):
     approved_by_user_id: str = ""
     final_text: str = ""
     was_modified: bool = False
+    tracking_number: Optional[str] = None
+    client_email: Optional[str] = None
+    client_name: Optional[str] = None

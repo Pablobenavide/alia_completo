@@ -275,6 +275,9 @@ class BorradorItemResponse(BaseModel):
     respondido_por: Optional[str] = None
     fuentes_rag: Optional[List[Dict[str, Any]]] = None
     fuentesConsultadas: Optional[List[Dict[str, Any]]] = None
+    id_organizacion: Optional[str] = None
+    es_generacion_manual: Optional[bool] = False
+    requiere_plantilla_manual: Optional[bool] = False
 
 class ListaBorradoresResponse(BaseModel):
     status: str = "success"
@@ -294,3 +297,5 @@ class RespuestaRevisionResponse(BaseModel):
     mensaje: Optional[str] = "Respuesta final persistida y trazabilidad cerrada exitosamente."
     ia_draft_text: Optional[str] = None
     final_approved_text: Optional[str] = None
+    email_enviado: Optional[bool] = None
+    email_destinatario: Optional[str] = None
