@@ -303,3 +303,4 @@ curl -X POST http://127.0.0.1:8002/api/auth/login \
 3. Configura esa misma clave en `COMPANERO_API_KEY` dentro de `.env` y recrea `api-pqrs` (`docker compose up -d api-pqrs`) para que las llamadas a `POST http://api-companero:8000/api/v1/intake/pqr` queden asociadas al `organization_id` correspondiente.
 
 > Para pruebas locales inmediatas con la organización semilla de PQRS (`550e8400-e29b-41d4-a716-446655440000`, `Organización Demo`), asegúrate de que exista el mismo `id_organizacion` y `api_key` en la tabla `organizacion` de `pqr_asistente`.
+
