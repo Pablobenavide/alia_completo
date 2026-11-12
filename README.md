@@ -1,119 +1,102 @@
-# agenete_resolucion_pqr
+# ALIA + Sistema Inteligente PQRS (Monolito Modular)
 
-Agente de IA enfocado en la solución de PQRs (peticiones, quejas, reclamos y sugerencias) a nivel empresarial.
+Sistema unificado de recepción, clasificación, sanitización de PII, cálculo de SLA y asistencia inteligente con RAG para la gestión integral de Peticiones, Quejas, Reclamos y Sugerencias (PQRS).
 
-Este proyecto busca automatizar y mejorar la gestión de PQRs mediante inteligencia artificial, optimizando la clasificación, priorización, respuesta y seguimiento de cada caso.
+La plataforma combina dos módulos desacoplados que operan sobre una red Docker interna (`pqrs-shared-network`) con bases de datos PostgreSQL separadas (`pqrs_db` y `pqr_asistente`), autenticación JWT unificada y comunicación dual mediante **Outbox Pattern** + **HTTP interno**:
 
-## Descripción
+- **Módulo PQRS (`api-pqrs` — `http://127.0.0.1:8002`)**: Recepción y triaje de PQRS, sanitización automática de PII con Presidio, clasificación con IA, cálculo de SLA, gestión de tickets, auditoría de cambios y publicación de eventos `PQRS_CREADA` en `outbox_events`.
+- **Módulo ALIA (`api-companero` — `http://127.0.0.1:8001`)**: Consumo durable de PQRS (`/api/v1/intake/pqr` y worker Outbox), indexación vectorial en ChromaDB, recuperación normativa RAG, generación/revisión de borradores de respuesta y trazabilidad completa.
+- **Frontend Unificado (`frontend/` — `http://127.0.0.1:5173`)**: Aplicación React + Vite conectada a ALIA (`http://127.0.0.1:8001/api/v1`) con autenticación unificada y seguimiento de tickets PQRS.
 
-La solución está diseñada para ayudar a las organizaciones a:
+---
 
-- Registrar y gestionar PQRs de forma centralizada
-- Clasificar automáticamente cada caso por tipo y gravedad
-- Priorizar reclamos y casos de alto impacto
-- Recomendar respuestas y acciones de atención
-- Detectar patrones recurrentes y tendencias
-- Mejorar la trazabilidad del proceso de resolución
-
-## Objetivos
-
-- Reducir tiempos de respuesta frente a solicitudes de clientes o usuarios
-- Estandarizar la atención a PQRs con apoyo de IA
-- Facilitar la toma de decisiones con análisis inteligente
-- Mejorar la experiencia del usuario y la reputación institucional
-
-## Funcionalidades principales
-
-- Registro y seguimiento de casos
-- Clasificación automática de PQRs
-- Priorización según urgencia y riesgo
-- Sugerencias de respuesta apoyadas por IA
-- Visualización del estado de cada caso
-- Historial de atención y trazabilidad
-- Reportes y análisis de tendencias
-- Cumplimiento de SLA y tiempos de resolución
-- Control de acceso multi-organización
-- Base de conocimiento normalizada con ChromaDB
-
-## Tecnologías
-
-El repositorio presenta una base desarrollada principalmente con:
-
-- HTML
-- CSS
-- JavaScript
-- React + Vite (en la parte frontend)
-- PostgreSQL
-- ChromaDB
-- Python
-- FastAPI
-- Docker
-
-## Estructura del proyecto
+## Arquitectura y Comunicación entre Módulos
 
 ```text
-agenete_resolucion_pqr/
-├── backend/               # API y servicios del backend
-│   ├── app/
-│   │   ├── api/           # Endpoints de la API
-│   │   ├── modules/       # Módulos funcionales (rag, seguridad, etc.)
-│   │   ├── models/        # Modelos de datos
-│   │   ├── db/            # Conexiones a BD
-│   │   ├── core/          # Configuración y seguridad
-│   │   └── main.py        # Punto de entrada
-│   ├── requirements.txt
-│   ├── Dockerfile
-│   └── ...
-├── frontend/              # Aplicación React + Vite
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   └── ...
-├── docs/                  # Diagramas y documentación
-├── docker-compose.yml     # Orquestación de servicios
-├── README.md              # Documentación principal
-└── ...
+   ┌───────────────────────────┐
+   │  Frontend React + Vite    │
+   │  http://127.0.0.1:5173    │
+   └─────────────┬─────────────┘
+                 │ JWT Compartido (JWT_SECRET_KEY / HS256)
+        ┌────────┴─────────┐
+        ▼                  ▼
+┌───────────────────┐  ┌──────────────────────────────────┐
+│ api-companero     │  │ api-pqrs                         │
+│ ALIA (:8001)      │◄─┤ Módulo PQRS (:8002)              │
+│                   │  │ POST /api/v1/intake/pqr          │
+│ Worker Outbox ────┼──► GET  /api/v1/events/pending      │
+│ (cada 10s)        │──► POST /api/v1/events/{id}/ack     │
+└────────┬──────────┘  └────────────────┬─────────────────┘
+         │                              │
+   ┌─────┴───────────────┐              ▼
+   ▼                     ▼      ┌───────────────┐
+┌──────────────┐  ┌──────────┐  │ postgres:16   │
+│ ChromaDB     │  │postgres: │  │ DB: pqrs_db   │
+│ (:8000)      │  │pqr_asist.│  └───────────────┘
+└──────────────┘  └──────────┘
 ```
 
-## Requisitos
+- **Patrón Outbox + HTTP interno**: Al crear una PQRS (`POST /api/v1/pqrs/`), PQRS persiste el ticket y un evento en `outbox_events`, notifica de forma tolerante a fallos a `POST http://api-companero:8000/api/v1/intake/pqr` (con `X-API-Key` y PII sanitizada), y ALIA confirma/recupera eventos pendientes mediante `GET /api/v1/events/pending` y `POST /api/v1/events/{event_id}/ack`.
+- **Aislamiento de bases de datos**: `pqrs_db` y `pqr_asistente` se mantienen estrictamente separadas dentro de PostgreSQL 16 (sin tablas compartidas entre módulos).
+- **Seguridad y Autenticación Unificada**: Ambos módulos firman y verifican tokens con la misma clave `JWT_SECRET_KEY`, aplican normalización de roles (`MASTER`/`MAESTRO`, `SUPERVISOR`, `ANALISTA`), blacklist de access tokens en logout, rotación de refresh tokens con detección de reuso y CORS explícito por entorno.
 
-- Node.js 18 o superior
-- Python 3.11+
-- npm o pnpm
-- Docker y Docker Compose
-- Git
+Para contratos detallados de payloads, matriz de roles/permisos y troubleshooting, consulta [INTEGRATION.md](./INTEGRATION.md).
 
-## Instalación
+---
 
-1. Clona el repositorio:
+## Requisitos Previos
 
-```bash
-git clone https://github.com/Pablobenavide/agenete_resolucion_pqr.git
-cd agenete_resolucion_pqr
-```
+- **Docker** y **Docker Compose v2+**
+- **Python 3.12+** (para pruebas locales en host o scripts fuera de contenedor)
+- **Node.js 18+ / npm 10+** (para ejecutar o compilar `frontend/`)
+- **OpenAI API Key** (o endpoint compatible mediante `AI_PROVIDER` / `AI_BASE_URL`)
 
-2. Instala las dependencias del backend:
+---
 
-```bash
-cd backend
-pip install -r requirements.txt
-```
+## Guía de Inicio Rápido
 
-3. Copia `docker-compose.env.example` a `.env` en la raíz y configura
-   contraseñas aleatorias, diferentes y no vacías para PostgreSQL y pgAdmin.
-   Usa los mismos valores de PostgreSQL que configuraste en `backend/.env`:
+### 1. Configurar variables de entorno
+
+Copia las plantillas de ejemplo (sin versionar archivos `.env` reales):
 
 ```bash
 cp docker-compose.env.example .env
-docker-compose up -d
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
 
-Los puertos publicados de PostgreSQL, pgAdmin y Chroma están limitados a
-`127.0.0.1`; no los expongas directamente a redes no confiables. La API exige
-un token Bearer de un usuario activo, limita las consultas a su organización y
-reserva la modificación de documentos y plantillas al rol `MAESTRO`.
+Edita `.env` (y `backend/.env` si ejecutas tests en host) definiendo contraseñas robustas, `OPENAI_API_KEY`, `JWT_SECRET_KEY` (>= 32 caracteres, idéntica en ambos servicios), `JWT_REFRESH_SECRET_KEY` y `COMPANERO_API_KEY`. Mantén `ORGANIZATION_ID=550e8400-e29b-41d4-a716-446655440000`.
 
-4. En otra terminal, instala y ejecuta el frontend:
+### 2. Levantar toda la plataforma con Docker Compose
+
+```bash
+docker compose up -d --build
+```
+
+Verifica el estado y salud de los servicios:
+
+```bash
+docker compose ps
+curl http://127.0.0.1:8001/
+curl http://127.0.0.1:8002/health
+```
+
+### 3. Crear el primer usuario MASTER/MAESTRO unificado
+
+Ejecuta el script interactivo dentro de `api-pqrs` (crea el usuario en `pqrs_db.funcionarios` y sincroniza `Organización Demo`, `usuario_sistema` con rol `MAESTRO` y `sla_config` en `pqr_asistente`):
+
+```bash
+docker compose exec -it api-pqrs python scripts/create_master.py
+```
+
+También soporta ejecución no interactiva pasando `--username`, `--email`, `--full-name` y variable `MASTER_PASSWORD` / `--password`.
+
+### 4. Iniciar sesión y probar creación de PQRS
+
+1. Obtén un JWT unificado desde cualquiera de los dos módulos (ej. ALIA en `POST http://127.0.0.1:8001/api/v1/auth/login` o PQRS en `POST http://127.0.0.1:8002/api/auth/login`).
+2. Crea una PQRS enviando el token Bearer a `POST http://127.0.0.1:8002/api/v1/pqrs/`.
+
+### 5. Levantar el Frontend (React + Vite)
 
 ```bash
 cd frontend
@@ -121,106 +104,82 @@ npm install
 npm run dev
 ```
 
-## Uso
+Abre `http://127.0.0.1:5173` en tu navegador e inicia sesión con las credenciales creadas en el paso 3.
 
-La aplicación permite gestionar PQRs desde un flujo sencillo:
+---
 
-1. Registrar una nueva solicitud
-2. Revisar la clasificación sugerida por el sistema
-3. Asignar prioridad o responsable
-4. Generar una respuesta o acción recomendada
-5. Dar seguimiento hasta cierre del caso
+## Estructura de Directorios
 
-## Autenticación y permisos
+```text
+alia_completo/
+├── backend/
+│   ├── alembic/                    # Migraciones Alembic del módulo PQRS (pqrs_db)
+│   ├── app/
+│   │   ├── api/v1/endpoints/       # Routers FastAPI de ALIA (auth, intake, search, users, etc.)
+│   │   ├── core/                   # Configuración, eventos y seguridad de ALIA
+│   │   ├── db/migrations/          # Migraciones SQL de ALIA (001..020 en pqr_asistente)
+│   │   ├── modules/
+│   │   │   ├── pqrs/               # Módulo PQRS reubicado (models, routers, services, schemas)
+│   │   │   ├── intake/             # Recepción HTTP /api/v1/intake/pqr en ALIA
+│   │   │   ├── pqrs_integration/   # Worker Outbox y cliente HTTP PQRS -> ALIA
+│   │   │   ├── rag/ / knowledge/   # Indexación vectorial y consulta normativa
+│   │   │   └── security/           # JWT, dependencias RBAC y permisos de ALIA
+│   │   └── main.py                 # Entrypoint FastAPI de ALIA
+│   ├── scripts/
+│   │   ├── create_master.py        # Bootstrap unificado MASTER (PQRS + ALIA)
+│   │   └── ensure_db.py            # Asegura creación de pqrs_db al arrancar Compose
+│   ├── tests/                      # Suite de tests de PQRS e integración E2E modular
+│   ├── Dockerfile                  # Targets multi-stage: runtime (ALIA) y pqrs (api-pqrs)
+│   └── .env.example
+├── frontend/                       # SPA React 19 + Vite (:5173)
+│   ├── src/
+│   └── .env.example
+├── docker-compose.yml              # Orquestación: postgres, pgadmin, chromadb, api-companero, api-pqrs
+├── docker-compose.env.example      # Plantilla de entorno para Docker Compose
+├── INTEGRATION.md                  # Arquitectura detallada, contratos JSON, RBAC y troubleshooting
+└── README.md
+```
 
-El backend expone `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`,
-`POST /api/v1/auth/logout` y `GET /api/v1/auth/me`. El inicio de sesión entrega
-tokens de acceso y renovación; el frontend los renueva al recibir un `401` y
-revoca la sesión al cerrar sesión. Las contraseñas se verifican con bcrypt
-(hash `bcrypt_sha256`, compatible con hashes bcrypt existentes).
+---
 
-Antes de iniciar la API, aplica las migraciones en orden de nombre (`001_init.sql`,
-`002_init.sql`, `003_auth_sessions.sql`, `004_password_reset_history.sql`,
-`005_plantillas_respuesta.sql`, `006_durable_events.sql`,
-`007_external_business_data.sql` y `008_response_revision_history.sql`) a PostgreSQL.
-Las migraciones `006` a `008` persisten los eventos pendientes, el esquema de
-integración empresarial y el historial de respuestas revisadas.
-Configura `JWT_SECRET_KEY` con un secreto aleatorio fuerte y define
-`JWT_ALGORITHM`, `JWT_EXPIRATION_MINUTES` y `JWT_REFRESH_EXPIRATION_DAYS` en
-`backend/.env`; no uses los valores vacíos de `.env.example` en producción.
-Los usuarios deben existir en `usuario_sistema` y tener la contraseña guardada
-como hash, nunca como texto plano.
+## Puertos y Servicios Principales
 
-Todos los endpoints funcionales incluidos requieren un token vigente. El rol y
-la organización se vuelven a contrastar con el usuario activo en cada petición;
-los endpoints con organización en ruta o cuerpo comparan ese valor con el token.
-Ningún rol, incluido MAESTRO, puede operar sobre otra organización. La matriz
-de permisos está centralizada en
-[`backend/app/modules/seguridad/permissions.py`](backend/app/modules/seguridad/permissions.py).
-Para iniciar el backend en desarrollo usa el puerto `8001` (el puerto `8000`
-está reservado para ChromaDB en Docker); el frontend toma la URL desde
-`VITE_API_URL` en `frontend/.env`.
+| Servicio / Contenedor | URL Local | Descripción |
+| :--- | :--- | :--- |
+| Frontend (`frontend`) | `http://127.0.0.1:5173` | Interfaz web React + Vite |
+| ALIA (`api-companero` / `alia_api`) | `http://127.0.0.1:8001` | API ALIA, Swagger (`/docs`), login (`/api/v1/auth/login`), `/api/v1/intake/pqr`, `/api/v1/tickets` |
+| PQRS (`api-pqrs` / `alia_pqrs_api`) | `http://127.0.0.1:8002` | API PQRS, Swagger (`/docs`), login (`/api/auth/login`), `/api/v1/pqrs/`, `/api/v1/events/*`, `/health` |
+| ChromaDB (`pqr_chromadb`) | `http://127.0.0.1:8000` | Base vectorial de conocimiento normativo |
+| PostgreSQL 16 (`pqr_postgres`) | `127.0.0.1:${POSTGRES_PORT_HOST:-5433}` | Bases separadas: `pqr_asistente`, `pqrs_db`, `pqr_empresa_externa` |
+| pgAdmin 4 (`pqr_pgadmin`) | `http://127.0.0.1:5050` | Administración visual de PostgreSQL |
 
-## Arquitectura
+---
 
-El backend sigue una arquitectura de **monolito modular orientado a eventos**:
-los módulos de dominio se despliegan como una sola aplicación FastAPI, pero son
-propietarios de sus reglas y contratos. No se introducen microservicios ni una
-cadena de capas genéricas entre la API y el dominio.
+## Ejecución de Tests
 
-- **Módulo de Seguridad**: autenticación y autorización multi-rol
-- **Módulo de Organizaciones**: aislamiento de datos por tenant
-- **Módulo de Recepción**: validación e ingesta de PQRs
-- **Motor RAG**: procesamiento con IA y recuperación de contexto
-- **Módulo de Cumplimiento**: detección de datos sensibles
-- **Módulo de Asignación**: distribución automática de casos
-- **Gestor de Persistencia**: borradores, métricas y trazabilidad
-- **Datos empresariales simulados**: consulta de cuentas, compras y casos en una base SQL
-- **Módulo de Reportes**: análisis y métricas
+### Suite del Módulo PQRS e Integración Modular (`backend/tests`)
 
-La recepción confirma el registro original y el evento de trabajo en una
-transacción PostgreSQL (outbox). Los workers asíncronos procesan sanitización,
-recuperación normativa/vectorial y empresarial, generación JSON con el LLM,
-ensamblado de plantilla, asignación y persistencia. Los fallos se reintentan y
-los que agotan intentos quedan en estado `FAILED`; el endpoint de estado los
-expone como `ERROR_PROCESAMIENTO`. El número de workers se controla con
-`EVENT_WORKER_CONCURRENCY`, sin añadir Redis ni un servicio operativo extra.
-`LLM_TIMEOUT_SECONDS` limita una llamada atascada antes de aplicar el reintento.
+Requiere que `TEST_DATABASE_URL` en `backend/.env` apunte a una base de pruebas distinta a `DATABASE_URL`:
 
-La simulación empresarial consiste únicamente en una base de datos PostgreSQL
-conectada por SQL; no integra ni se conecta a AS400, CRM u otro sistema fuente.
-Sus tablas se crean en el esquema `external_system`. De forma predeterminada
-usan la misma instancia PostgreSQL del backend; `EXTERNAL_DATA_DATABASE_URL`
-permite apuntar a otra base SQL. Si se configura una base aparte, se aplica
-allí `007_external_business_data.sql`. El esquema ofrece `customer_profile`,
-`account`, `purchase` y `service_case` para cargar datos simulados. Se enlazan
-casos por radicado y registros por `external_reference`, siempre junto con
-`id_organizacion`.
+```bash
+cd backend
+pytest tests/ -v
+```
 
-El analista guarda ediciones en `response_draft.edited_text`; cada edición y
-aprobación crea una versión inmutable en `response_revision`, y la aprobación
-registra el usuario responsable tanto en la revisión como en `reviewed_by_user`
-y `audit_log`. La trazabilidad se consulta en
-`GET /api/v1/recepcion/pqr/{tracking_number}/historial`, respetando la
-organización y la asignación del analista.
+### Suite de ALIA (`backend/app/tests`)
 
-Consulta `docs/docs/Arquitectura_de_Componentes.md` para el flujo y operación
-detallados.
+Ejecutable dentro del contenedor `api-companero`:
 
-## Estado del proyecto
+```bash
+docker compose exec api-companero python -m pytest app/tests -v
+```
 
-Proyecto en desarrollo activo, con foco en la definición y validación del flujo de atención a PQRs con apoyo de IA, seguridad multi-organización y cumplimiento de SLA.
+---
 
-## Asignación de analistas a supervisores
+## Documentación Adicional
 
-Aplicar `backend/app/db/migrations/003_supervisor_assignment.sql` después de
-`001_init.sql` y `002_init.sql`. La migración limita las asignaciones a
-supervisores activos de la misma organización y crea el historial de cambios.
-
-Los endpoints de usuarios requieren un token Bearer válido. Un usuario maestro
-puede consultar analistas y supervisores de su organización, cambiar o quitar
-la asignación con `PUT /api/v1/usuarios/{id_analista}/supervisor` enviando
-`{"id_supervisor": "<UUID>"}` o `{"id_supervisor": null}`, y consultar el
-historial en `GET /api/v1/usuarios/{id_analista}/historial-asignacion`.
-Un supervisor consulta únicamente sus analistas asignados mediante
-`GET /api/v1/usuarios/mi-equipo`.
+Consulta [INTEGRATION.md](./INTEGRATION.md) para ver:
+- Contrato completo del payload HTTP entre `companero_client.py` y `/api/v1/intake/pqr`.
+- Detalles de autenticación unificada, rotación de refresh tokens, blacklist de access tokens y rate limiting.
+- Matriz completa de roles y permisos (`MASTER` / `MAESTRO`, `SUPERVISOR`, `ANALISTA`).
+- Checklist de seguridad y guía de resolución de problemas (troubleshooting).

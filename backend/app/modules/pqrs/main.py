@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from app.modules.pqrs.core.config import settings
 from app.modules.pqrs.routers import ticket, health
 from app.modules.pqrs.routers import area as area_router, audit as audit_router
@@ -25,6 +26,13 @@ def include_pqrs_routers(fastapi_app: FastAPI) -> None:
 
 
 app = FastAPI(title=settings.PROJECT_NAME)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+)
 include_pqrs_routers(app)
 
 

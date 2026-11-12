@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.pqrs.core.auth_deps import get_current_user, oauth2_scheme, require_role
+from app.modules.pqrs.core.config import settings
 from app.modules.pqrs.core.database import get_db
 from app.modules.pqrs.core.security import (
     create_access_token,
@@ -39,8 +40,23 @@ def _issue_token_pair(
     family_id: UUID | None = None,
 ) -> TokenResponse:
     family_id = family_id or uuid4()
+    org_id = settings.ORGANIZATION_ID
+    email_claim = (
+        funcionario.username
+        if "@" in funcionario.username
+        else f"{funcionario.username}@alia.local"
+    )
     access_token = create_access_token(
-        {"sub": str(funcionario.id), "role": funcionario.role.value}
+        {
+            "sub": str(funcionario.id),
+            "user_id": str(funcionario.id),
+            "role": funcionario.role.value,
+            "username": funcionario.username,
+            "full_name": funcionario.full_name,
+            "email": email_claim,
+            "organization_id": org_id,
+            "id_organizacion": org_id,
+        }
     )
     refresh_token = create_refresh_token(
         {
@@ -65,6 +81,8 @@ def _issue_token_pair(
         access_token=access_token,
         refresh_token=refresh_token,
         role=funcionario.role,
+        user_id=funcionario.id,
+        organization_id=org_id,
     )
 
 
@@ -91,12 +109,20 @@ def login(
 ):
     from datetime import timedelta
 
+    raw_identifier = (payload.username or payload.email or "").strip()
+    rate_key = raw_identifier.lower()
+    candidates = {rate_key}
+    if "@" in rate_key:
+        candidates.add(rate_key.split("@", 1)[0])
+    else:
+        candidates.add(f"{rate_key}@alia.local")
+
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
     failed_attempts = db.scalar(
         select(func.count())
         .select_from(LoginAttempt)
         .where(
-            LoginAttempt.username == payload.username,
+            LoginAttempt.username == rate_key,
             LoginAttempt.success.is_(False),
             LoginAttempt.created_at >= cutoff,
         )
@@ -108,26 +134,26 @@ def login(
         )
 
     funcionario = db.scalar(
-        select(Funcionario).where(Funcionario.username == payload.username)
+        select(Funcionario).where(func.lower(Funcionario.username).in_(list(candidates)))
     )
     if not funcionario or not verify_password(
         payload.password, funcionario.hashed_password
     ):
-        _record_login_attempt(db, payload.username, request, False)
+        _record_login_attempt(db, rate_key, request, False)
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Credenciales inválidas",
         )
     if not funcionario.is_active:
-        _record_login_attempt(db, payload.username, request, False)
+        _record_login_attempt(db, rate_key, request, False)
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Usuario inactivo",
         )
 
-    _record_login_attempt(db, payload.username, request, True)
+    _record_login_attempt(db, rate_key, request, True)
     token_pair = _issue_token_pair(funcionario, db)
     db.commit()
     return token_pair

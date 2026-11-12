@@ -160,7 +160,11 @@ Cliente ─▶ POST /api/v1/pqrs/ (api-pqrs)
                        (marca outbox_events.processed = true)
 ```
 
-### Confianza Mutua JWT
+### Confianza Mutua JWT y Autenticación Unificada
+
+- Ambos módulos comparten `JWT_SECRET_KEY` (>= 32 caracteres) y algoritmo `HS256`.
+- El login unificado (`POST http://127.0.0.1:8001/api/v1/auth/login` en ALIA y `POST http://127.0.0.1:8002/api/auth/login` en PQRS) acepta `email` o `username` junto con `password`, valida contra `usuario_sistema` (ALIA) o `funcionarios` (PQRS), y emite `access_token`, `refresh_token`, `role`, `user_id` y `organization_id`.
+- Los tokens de acceso emitidos por cualquier módulo son aceptados de forma cruzada por el middleware de ambos servicios (`obtener_usuario_actual` / `get_current_user`), normalizando `MASTER` ↔ `MAESTRO`, rechazando tokens `refresh` (`typ`/`token_type != "access"`) y validando revocación/blacklist (`revoked_access_tokens` + `auth_session` en ALIA, `token_blacklist` en PQRS).
 
 Ambos servicios comparten exactamente el mismo `JWT_SECRET_KEY` (mínimo 32 caracteres exigido por ALIA) y `JWT_ALGORITHM=HS256`. El router `app/modules/pqrs/routers/events.py` acepta tanto tokens de usuarios `MASTER` registrados en `funcionarios` como el token de servicio firmado por `PQRSClient` con `sub="service-worker-pqrs-consumer"`, `role="MASTER"` y `typ="access"`.
 
@@ -273,12 +277,12 @@ docker compose exec -T api-companero python -m pytest \
 
 ## 7. Crear el Primer Usuario MASTER y Sincronizar Organización
 
-### A. Crear el primer usuario MASTER en PQRS (`pqrs_db`)
+### A. Bootstrap unificado en un solo paso (`PQRS` + `ALIA`)
 
 Ejecuta el script interactivo dentro del contenedor `api-pqrs`:
 
 ```bash
-docker compose exec -it api-pqrs python -m scripts.create_master
+docker compose exec -it api-pqrs python scripts/create_master.py
 ```
 
 O en entorno local (con `backend/.env` configurado):
@@ -288,19 +292,88 @@ cd backend
 python scripts/create_master.py
 ```
 
-Luego autentícate en `POST http://127.0.0.1:8002/api/auth/login`:
+Este comando:
+1. Crea el usuario con rol `MASTER` en `pqrs_db.funcionarios` sin contraseñas hardcodeadas.
+2. Crea o actualiza `Organización Demo` (`550e8400-e29b-41d4-a716-446655440000`) en `pqr_asistente.organizacion` vinculando `COMPANERO_API_KEY` si está definida en `.env`.
+3. Crea o sincroniza el usuario equivalente con rol `MAESTRO` en `pqr_asistente.usuario_sistema` (reutilizando el mismo `UUID` y hash bcrypt) junto con la configuración SLA base (`15` días por tipo en `pqr_asistente.sla_config`).
+
+Luego autentícate indistintamente en cualquiera de los dos módulos:
 
 ```bash
+# Vía ALIA (:8001)
+curl -X POST http://127.0.0.1:8001/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"<tu_master>@alia.local","password":"<tu_password>"}'
+
+# Vía PQRS (:8002)
 curl -X POST http://127.0.0.1:8002/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"<tu_master>","password":"<tu_password>"}'
 ```
 
-### B. Crear Organización + Usuario MASTER en ALIA (`pqr_asistente`) y vincular `COMPANERO_API_KEY`
+### B. Vincular manualmente otra organización y su `COMPANERO_API_KEY`
 
 1. Da de alta la organización y su usuario `MAESTRO` en ALIA mediante `POST http://127.0.0.1:8001/api/v1/organizations/alta-maestro` (o `POST /api/v1/auth/registro-maestro`).
 2. Obtén o regenera su clave de organización en `GET /api/v1/organizations/me/api-key` (con el JWT de ALIA).
 3. Configura esa misma clave en `COMPANERO_API_KEY` dentro de `.env` y recrea `api-pqrs` (`docker compose up -d api-pqrs`) para que las llamadas a `POST http://api-companero:8000/api/v1/intake/pqr` queden asociadas al `organization_id` correspondiente.
 
-> Para pruebas locales inmediatas con la organización semilla de PQRS (`550e8400-e29b-41d4-a716-446655440000`, `Organización Demo`), asegúrate de que exista el mismo `id_organizacion` y `api_key` en la tabla `organizacion` de `pqr_asistente`.
+---
+
+## 8. Contrato Exacto del Payload JSON (`PQRS` → `ALIA`)
+
+Cuando se crea una PQRS (`POST /api/v1/pqrs/`), `app/modules/pqrs/services/companero_client.py` envía una petición HTTP `POST /api/v1/intake/pqr` a `http://api-companero:8000` con header `X-API-Key: <COMPANERO_API_KEY>` (en logs locales se redactan `client_name`, `client_email` y cuerpo de texto):
+
+```json
+{
+  "organization_id": "550e8400-e29b-41d4-a716-446655440000",
+  "ticket_type": "CLAIM",
+  "priority": "HIGH",
+  "department_code": "ATENCION_USUARIO",
+  "text": "[MASKED_PERSON] solicita revisión de cobro...",
+  "tracking_number": "PQR-2026-00001",
+  "external_reference": "PQR-2026-00001",
+  "client_name": "Cliente Demo",
+  "client_email": "cliente@ejemplo.com",
+  "due_date": "2026-11-30T17:00:00+00:00",
+  "decision_justification": "Prioridad calculada según impacto..."
+}
+```
+
+- `PQRCreateRequest` en `app/modules/intake/schemas.py` normaliza automáticamente `organization_id` hacia `id_organizacion` y valida el `X-API-Key` asociado a `organizacion`.
+- **Resiliencia**: si `api-companero` está temporalmente caído, `send_pqr_to_companero` retorna `False` sin impedir la creación del ticket ni la escritura en `outbox_events`. Al recuperarse `api-companero`, su worker de polling (`PQRS_POLLING_INTERVAL_SECONDS=10.0`) consume los eventos pendientes vía `GET /api/v1/events/pending` y confirma cada evento con `POST /api/v1/events/{event_id}/ack`.
+
+---
+
+## 9. Autenticación Unificada y Matriz de Roles y Permisos
+
+Ambos módulos mapean los roles de forma equivalente (`MASTER` en PQRS ↔ `MAESTRO` en ALIA):
+
+| Rol Unificado | Equivalente ALIA / PQRS | Capacidades en Módulo PQRS (`:8002`) | Capacidades en Módulo ALIA (`:8001`) |
+| :--- | :--- | :--- | :--- |
+| **MASTER** | `MAESTRO` (ALIA) / `MASTER` (PQRS) | Acceso total: crear/listar/reasignar todos los tickets, gestionar áreas y funcionarios, consultar métricas globales, alertas SLA, auditoría y consumir `/api/v1/events/*`. | Acceso total de administración en su organización: gestión de usuarios (`SUPERVISOR`, `ANALISTA`), configuración de SLA, gestión de organización/API keys, base de conocimiento RAG, plantillas, supervisión, revisión de borradores y tablero ejecutivo. |
+| **SUPERVISOR** | `SUPERVISOR` | Ver todos los tickets y métricas operativas, filtrar por área, reasignar casos y consultar alertas de vencimiento SLA (sin acceso administrativo exclusivo de MASTER en `/api/v1/events/*`). | Supervisar analistas asignados, reasignar/rotar casos, revisar y aprobar borradores generados por IA y gestionar seguimiento SLA dentro de su organización. |
+| **ANALISTA** | `ANALISTA` | Ver y atender tickets de su área asignada, consultar detalle y trazabilidad básica de su ámbito (sin permisos administrativos ni `/api/v1/events/*`, devuelve `403`). | Consultar su bandeja de tickets asignados, generar/editar borradores RAG asignados y visualizar trazabilidad autorizada según aislamiento multi-tenant. |
+
+### Controles de Seguridad Verificados
+
+1. **JWT con expiración (`exp`) y `JWT_SECRET_KEY` >= 32 caracteres** compartido entre `api-companero` y `api-pqrs`.
+2. **Refresh tokens con rotación y detección de reuso**: en PQRS (`refresh_tokens.used`) y ALIA (`auth_session.refresh_jti` con revocación automática de toda la sesión si se detecta reuso).
+3. **Blacklist de access tokens al hacer logout**: `token_blacklist` (`pqrs_db`) y `revoked_access_tokens` + `auth_session.revoked_at` (`pqr_asistente`). Los tokens de tipo `refresh` son rechazados en endpoints Bearer.
+4. **Rate limiting en login**: máximo **5 intentos fallidos cada 5 minutos** (`HTTP 429`), registrado en `login_attempts` en ambas bases de datos.
+5. **Sanitización PII con Presidio**: detección y enmascaramiento de nombres, cédulas/documentos, emails y teléfonos antes de enviar al LLM, guardar en `ai_audits` o enviar a ALIA (`_redact_payload_for_log` también oculta PII en logs).
+6. **Hashing seguro con bcrypt**: contraseñas almacenadas mediante `bcrypt`/`bcrypt_sha256`, sin usuarios ni credenciales hardcodeadas.
+7. **CORS explícito sin comodín `"*"`**: orígenes restringidos mediante `CORS_ORIGINS` en ambos servicios (`http://127.0.0.1:5173`, `localhost:5173`, `:3000`, `:8001`, `:8002`).
+8. **HTTPS en producción**: desplegar detrás de un proxy inverso TLS (Nginx, Caddy o Traefik) exponiendo puertos HTTPS (`443`) y manteniendo comunicación interna HTTP únicamente dentro de `pqrs-shared-network`.
+
+---
+
+## 10. Guía de Troubleshooting
+
+- **`docker compose up` falla por variables faltantes**: revisa `.env` en la raíz usando `docker-compose.env.example` como plantilla (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `PGADMIN_*`, `OPENAI_API_KEY`, `JWT_SECRET_KEY` >= 32 caracteres).
+- **Error `401` o clave inválida en `/api/v1/intake/pqr`**: ejecuta `python scripts/create_master.py` o confirma que `COMPANERO_API_KEY` coincide con `organizacion.api_key` de `Organización Demo` (`550e8400-e29b-41d4-a716-446655440000`) en `pqr_asistente`.
+- **Login devuelve `429`**: espera 5 minutos tras superar 5 intentos fallidos consecutivos sobre el mismo identificador.
+- **Un módulo rechaza el JWT emitido por el otro**: valida que `JWT_SECRET_KEY` y `JWT_ALGORITHM=HS256` sean idénticos en ambos servicios y que las migraciones (`001..020` en ALIA y `alembic upgrade head` en PQRS) estén aplicadas.
+- **Errores de CORS en frontend (`:5173`)**: verifica que el origen exacto (`http://127.0.0.1:5173` o `http://localhost:5173`) aparezca en `CORS_ORIGINS` y `frontend/.env` defina `VITE_API_URL=http://127.0.0.1:8001/api/v1`.
+- **Eventos en `outbox_events` siguen en `processed = false`**: inspecciona `docker compose logs api-companero` para validar conexión con `PQRS_API_BASE_URL=http://api-pqrs:8000` y `PQRS_POLLING_ENABLED=true`.
+
 

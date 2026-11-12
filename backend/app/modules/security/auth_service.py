@@ -20,6 +20,22 @@ def verificar_password(password_plano: str, password_hash: str) -> bool:
     except Exception:
         return False
 
+def normalizar_rol(role: str | None) -> str:
+    """Normaliza variantes de rol entre módulos (p. ej. MASTER <-> MAESTRO)."""
+    if not role:
+        return ""
+    upper = str(role).strip().upper()
+    return "MAESTRO" if upper == "MASTER" else upper
+
+
+def rol_para_pqrs(role: str | None) -> str:
+    """Convierte rol interno ALIA al equivalente esperado en el módulo PQRS."""
+    if not role:
+        return ""
+    upper = str(role).strip().upper()
+    return "MASTER" if upper == "MAESTRO" else upper
+
+
 def crear_token(
     id_user: str,
     role: str,
@@ -27,6 +43,7 @@ def crear_token(
     session_id: str,
     token_type: str = "access",
     refresh_jti: str | None = None,
+    **extra_claims,
 ) -> tuple[str, str, datetime]:
     hora = datetime.now(timezone.utc)
     if token_type == "refresh":
@@ -37,14 +54,20 @@ def crear_token(
     jti = refresh_jti or str(uuid4())
     payload = {
         "sub": id_user,
+        "user_id": id_user,
         "role": role,
         "id_organizacion": id_organizacion,
+        "organization_id": id_organizacion,
         "sid": session_id,
         "typ": token_type,
+        "token_type": token_type,
         "jti": jti,
         "iat": hora,
         "exp": expiracion,
     }
+    for key, value in extra_claims.items():
+        if value is not None:
+            payload[key] = value
     token = jwt.encode(
         payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm
     )

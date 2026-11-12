@@ -123,6 +123,9 @@ class PQRCreateRequest(BaseModel):
     def normalizar_y_validar_campos(cls, data: Any) -> Any:
         if not isinstance(data, dict):
             return data
+        data = dict(data)
+        if not data.get("id_organizacion") and data.get("organization_id"):
+            data["id_organizacion"] = data["organization_id"]
 
         # 0. Mapear nuevos campos del contrato de integración si vienen presentes
         # department_code -> area_code

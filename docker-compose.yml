@@ -85,6 +85,8 @@ services:
       PQRS_POLLING_INTERVAL_SECONDS: ${PQRS_POLLING_INTERVAL_SECONDS:-10.0}
       PQRS_HTTP_TIMEOUT_SECONDS: ${PQRS_HTTP_TIMEOUT_SECONDS:-10.0}
       PQRS_HTTP_MAX_RETRIES: ${PQRS_HTTP_MAX_RETRIES:-3}
+      ORGANIZATION_ID: ${ORGANIZATION_ID:-550e8400-e29b-41d4-a716-446655440000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:3000,http://127.0.0.1:3000,http://localhost:8001,http://127.0.0.1:8001,http://localhost:8002,http://127.0.0.1:8002}
       MOUNT_PQRS_ROUTERS: "false"
     ports:
       - "127.0.0.1:8001:8000"
@@ -129,6 +131,8 @@ services:
       COMPANERO_API_KEY: ${COMPANERO_API_KEY:-}
       COMPANERO_API_TIMEOUT_SECONDS: ${COMPANERO_API_TIMEOUT_SECONDS:-5}
       COMPANERO_API_ENABLED: ${COMPANERO_API_ENABLED:-true}
+      ORGANIZATION_ID: ${ORGANIZATION_ID:-550e8400-e29b-41d4-a716-446655440000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:3000,http://127.0.0.1:3000,http://localhost:8001,http://127.0.0.1:8001,http://localhost:8002,http://127.0.0.1:8002}
     ports:
       - "127.0.0.1:8002:8000"
     command: >

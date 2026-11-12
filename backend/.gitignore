@@ -19,6 +19,11 @@ build/
 dist/
 .python-version
 !.env.example
+!.example.env
+*.db
+*.sqlite
+*.sqlite3
+coverage.xml
 
 
 # Local databases and generated application data

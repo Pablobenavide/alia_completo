@@ -233,3 +233,81 @@ def test_relocated_pqrs_entrypoints_and_scripts_import_cleanly():
     assert hasattr(pqrs_main, "include_pqrs_routers")
     assert hasattr(ensure_db, "ensure_database_exists")
 
+
+@pytest.mark.integration
+def test_pqrs_accepts_federated_alia_maestro_jwt_and_rejects_refresh(
+    auth_client, db_session
+):
+    """Confirma validación JWT cruzada ALIA->PQRS y rechazo de refresh tokens."""
+    from uuid import uuid4
+    from fastapi.middleware.cors import CORSMiddleware
+    from app.modules.pqrs.core.security import create_refresh_token
+    from app.modules.pqrs.main import app as pqrs_app
+
+    alia_maestro_token = create_access_token(
+        {
+            "sub": str(uuid4()),
+            "role": "MAESTRO",
+            "id_organizacion": "550e8400-e29b-41d4-a716-446655440000",
+            "email": "federado@alia.local",
+            "full_name": "Maestro Federado",
+        }
+    )
+    res_me = auth_client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {alia_maestro_token}"},
+    )
+    assert res_me.status_code == 200
+    assert res_me.json()["role"] == "MASTER"
+
+    refresh_tok = create_refresh_token(
+        {"sub": str(uuid4()), "role": "MASTER"}
+    )
+    assert (
+        auth_client.get(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {refresh_tok}"},
+        ).status_code
+        == 401
+    )
+
+    cors_mw = [m for m in pqrs_app.user_middleware if m.cls is CORSMiddleware]
+    assert len(cors_mw) == 1
+    assert "*" not in cors_mw[0].kwargs["allow_origins"]
+
+
+@pytest.mark.integration
+def test_companero_payload_includes_organization_id_and_redacts_pii_logs(
+    client,
+    sample_ticket_payload,
+    seed_areas,
+    mock_openai_classification,
+    db_session,
+    caplog,
+):
+    """Confirma que el payload hacia ALIA incluye organization_id y no expone PII en logs."""
+    import logging
+    from app.modules.pqrs.services.companero_client import _build_payload
+    from app.modules.pqrs.models.ticket import Ticket
+
+    res = client.post("/api/v1/pqrs/", json=sample_ticket_payload)
+    assert res.status_code == 201
+    tracking = res.json()["tracking_number"]
+    ticket = db_session.query(Ticket).filter(Ticket.tracking_number == tracking).one()
+
+    with caplog.at_level(logging.INFO):
+        payload = _build_payload(ticket)
+
+    assert payload["organization_id"] == "550e8400-e29b-41d4-a716-446655440000"
+    assert payload["client_name"]
+    assert payload["client_email"]
+    assert payload["text"]
+    assert "decision_justification" in payload
+
+    log_output = "\n".join(caplog.messages)
+    assert payload["client_email"] not in log_output
+    assert payload["client_name"] not in log_output
+    assert "[REDACTED_EMAIL]" in log_output
+    assert "[REDACTED_NAME]" in log_output
+
+

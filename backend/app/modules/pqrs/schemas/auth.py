@@ -1,13 +1,22 @@
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.modules.pqrs.models.funcionario import FuncionarioRole
 
 
 class LoginRequest(BaseModel):
-    username: str
+    username: str | None = None
+    email: str | None = None
     password: str
+
+    @model_validator(mode="after")
+    def validar_identificador(self) -> "LoginRequest":
+        if not (self.username and self.username.strip()) and not (
+            self.email and self.email.strip()
+        ):
+            raise ValueError("Debe proporcionar 'username' o 'email'.")
+        return self
 
 
 class TokenResponse(BaseModel):
@@ -15,6 +24,8 @@ class TokenResponse(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
     role: FuncionarioRole
+    user_id: UUID | None = None
+    organization_id: str | None = None
 
 
 class RefreshRequest(BaseModel):

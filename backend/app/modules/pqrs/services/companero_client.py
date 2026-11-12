@@ -11,6 +11,19 @@ from app.modules.pqrs.models.ticket import Ticket
 logger = logging.getLogger(__name__)
 
 
+def _redact_payload_for_log(payload: dict[str, Any]) -> dict[str, Any]:
+    """Oculta PII antes de registrar el payload en logs."""
+    redacted = dict(payload)
+    if redacted.get("client_name"):
+        redacted["client_name"] = "[REDACTED_NAME]"
+    if redacted.get("client_email"):
+        redacted["client_email"] = "[REDACTED_EMAIL]"
+    raw_text = redacted.get("text")
+    if isinstance(raw_text, str) and raw_text:
+        redacted["text"] = f"<sanitized_text len={len(raw_text)}>"
+    return redacted
+
+
 def _build_payload(ticket: Ticket) -> dict[str, Any]:
     """Build the payload expected by the companion API."""
     claimant = ticket.claimant
@@ -20,8 +33,10 @@ def _build_payload(ticket: Ticket) -> dict[str, Any]:
         if claimant
         else ""
     )
+    org_id = getattr(ticket, "organization_id", None) or settings.ORGANIZATION_ID
 
     payload = {
+        "organization_id": str(org_id) if org_id else None,
         "ticket_type": (
             ticket.ticket_type.value
             if hasattr(ticket.ticket_type, "value")
@@ -41,9 +56,11 @@ def _build_payload(ticket: Ticket) -> dict[str, Any]:
         "due_date": ticket.due_date.isoformat() if ticket.due_date else None,
         "decision_justification": audit.decision_justification if audit else "",
     }
+    if payload["organization_id"] is None:
+        payload.pop("organization_id")
     logger.info(
         "Payload to companero API: %s",
-        json.dumps(payload, indent=2, ensure_ascii=False),
+        json.dumps(_redact_payload_for_log(payload), indent=2, ensure_ascii=False),
     )
     return payload
 

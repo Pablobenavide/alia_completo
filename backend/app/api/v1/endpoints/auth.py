@@ -6,9 +6,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -17,6 +17,8 @@ from app.db.postgres import get_db
 from app.modules.security.auth_service import (
     crear_token,
     hash_password,
+    normalizar_rol,
+    rol_para_pqrs,
     verificar_password,
     verificar_token,
 )
@@ -36,8 +38,17 @@ router = APIRouter(prefix="/auth", tags=["Autenticación"])
 bearer_scheme = HTTPBearer(auto_error=False)
 
 class LoginRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=320)
+    email: str | None = Field(default=None, min_length=3, max_length=320)
+    username: str | None = Field(default=None, min_length=1, max_length=320)
     password: str = Field(min_length=1, max_length=1024)
+
+    @model_validator(mode="after")
+    def validar_identificador(self) -> "LoginRequest":
+        if not (self.email and self.email.strip()) and not (
+            self.username and self.username.strip()
+        ):
+            raise ValueError("Debe proporcionar 'email' o 'username'.")
+        return self
 
 class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1)
@@ -79,6 +90,9 @@ class TokenResponse(BaseModel):
     expires_in: int
     refresh_expires_in: int
     user: SesionUsuario
+    role: Rol | None = None
+    user_id: str | None = None
+    organization_id: str | None = None
 
 class UsuarioActual(SesionUsuario):
     pass
@@ -99,7 +113,14 @@ def _usuario_desde_fila(fila) -> UsuarioActual:
 def _crear_respuesta_tokens(fila, session_id: str, refresh_jti: str) -> TokenResponse:
     usuario = _usuario_desde_fila(fila)
     access_token, _, _ = crear_token(
-        usuario.id_user, usuario.role.value, usuario.id_organizacion, session_id
+        usuario.id_user,
+        usuario.role.value,
+        usuario.id_organizacion,
+        session_id,
+        username=usuario.email,
+        full_name=usuario.full_name,
+        email=usuario.email,
+        pqrs_role=rol_para_pqrs(usuario.role.value),
     )
     refresh_token, _, refresh_exp = crear_token(
         usuario.id_user,
@@ -116,6 +137,9 @@ def _crear_respuesta_tokens(fila, session_id: str, refresh_jti: str) -> TokenRes
         expires_in=settings.jwt_expiration_minutes * 60,
         refresh_expires_in=max(0, int((refresh_exp - ahora).total_seconds())),
         user=usuario,
+        role=usuario.role,
+        user_id=usuario.id_user,
+        organization_id=usuario.id_organizacion,
     )
 
 @router.post(
@@ -140,8 +164,43 @@ def registrar_maestro(request: RegistroMaestroRequest):
     )
 
 @router.post("/login", response_model=TokenResponse)
-def login(request: LoginRequest):
+def login(request: LoginRequest, http_request: Request = None):
+    raw_identifier = (request.email or request.username or "").strip()
+    derived_email = (
+        raw_identifier if "@" in raw_identifier else f"{raw_identifier}@alia.local"
+    )
+    client_ip = (
+        http_request.client.host
+        if http_request is not None and http_request.client is not None
+        else None
+    )
+    rate_identifier = raw_identifier.lower()
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
+
     with get_db() as db:
+        try:
+            intentos_recientes = db.execute(
+                text(
+                    """
+                    SELECT COUNT(*) AS total
+                    FROM login_attempts
+                    WHERE identifier = :identifier
+                      AND success = FALSE
+                      AND attempted_at >= :cutoff
+                    """
+                ),
+                {"identifier": rate_identifier, "cutoff": cutoff},
+            ).scalar()
+            if (intentos_recientes or 0) >= 5:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Demasiados intentos fallidos. Intente nuevamente en 5 minutos.",
+                )
+        except HTTPException:
+            raise
+        except Exception:
+            db.rollback()
+
         fila = db.execute(
             text(
                 """
@@ -149,18 +208,55 @@ def login(request: LoginRequest):
                        u.id_organizacion, o.nombre_organizacion
                 FROM usuario_sistema AS u
                 JOIN organizacion AS o ON o.id_organizacion = u.id_organizacion
-                WHERE lower(u.email) = lower(:email) AND u.activo = TRUE
+                WHERE (lower(u.email) = lower(:identifier) OR lower(u.email) = lower(:derived_email))
+                  AND u.activo = TRUE
+                LIMIT 1
                 """
             ),
-            {"email": request.email.strip()},
+            {"identifier": raw_identifier, "derived_email": derived_email},
         ).mappings().first()
 
         if not fila or not verificar_password(request.password, fila["password_hash"]):
+            try:
+                db.execute(
+                    text(
+                        """
+                        INSERT INTO login_attempts (identifier, ip_address, success)
+                        VALUES (:identifier, :ip_address, FALSE)
+                        """
+                    ),
+                    {"identifier": rate_identifier, "ip_address": client_ip},
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Correo o contraseña incorrectos",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+
+        try:
+            db.execute(
+                text(
+                    """
+                    DELETE FROM login_attempts
+                    WHERE identifier = :identifier AND success = FALSE
+                    """
+                ),
+                {"identifier": rate_identifier},
+            )
+            db.execute(
+                text(
+                    """
+                    INSERT INTO login_attempts (identifier, ip_address, success)
+                    VALUES (:identifier, :ip_address, TRUE)
+                    """
+                ),
+                {"identifier": rate_identifier, "ip_address": client_ip},
+            )
+        except Exception:
+            db.rollback()
 
         session_id = str(uuid4())
         refresh_jti = str(uuid4())
@@ -526,9 +622,23 @@ def renovar_sesion(request: RefreshRequest):
         ).mappings().first()
         if (
             not fila
-            or str(fila["id_organizacion"]) != claims["id_organizacion"]
-            or fila["role"] != claims["role"]
+            or str(fila["id_organizacion"]) != str(claims["id_organizacion"])
+            or normalizar_rol(fila["role"]) != normalizar_rol(claims["role"])
         ):
+            # Detección de reuso de refresh token: revoca toda la sesión activa
+            db.execute(
+                text(
+                    """
+                    UPDATE auth_session
+                    SET revoked_at = now()
+                    WHERE id_session = :id_session
+                      AND id_user = :id_user
+                      AND revoked_at IS NULL
+                    """
+                ),
+                {"id_session": claims["sid"], "id_user": claims["sub"]},
+            )
+            db.commit()
             raise HTTPException(
                 status_code=401,
                 detail="Sesión inválida, revocada o expirada",
@@ -586,36 +696,64 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    campos_requeridos = ("sub", "sid", "jti", "role", "id_organizacion")
-    if claims.get("typ") != "access" or any(
-        not claims.get(campo) for campo in campos_requeridos
+    token_type = claims.get("typ") or claims.get("token_type")
+    raw_org = claims.get("id_organizacion") or claims.get("organization_id")
+    if (
+        str(token_type or "").lower() != "access"
+        or not claims.get("sub")
+        or not claims.get("jti")
+        or not claims.get("role")
+        or not raw_org
     ):
         raise HTTPException(status_code=401, detail="Token de acceso inválido")
+
+    session_id = claims.get("sid")
+    email_claim = str(claims.get("email") or "").strip()
+    if not email_claim:
+        username_claim = str(claims.get("username") or "").strip()
+        if "@" in username_claim:
+            email_claim = username_claim
 
     with get_db() as db:
         fila = db.execute(
             text(
                 """
                 SELECT u.id_user, u.full_name, u.email, u.role, u.id_organizacion,
-                       o.nombre_organizacion
+                       o.nombre_organizacion,
+                       (s.id_session IS NOT NULL AND s.revoked_at IS NULL AND s.expires_at > now()) AS session_valid,
+                       (r.jti IS NOT NULL) AS token_revoked
                 FROM usuario_sistema u
-                JOIN auth_session s ON s.id_user = u.id_user
                 JOIN organizacion o ON o.id_organizacion = u.id_organizacion
-                WHERE s.id_session = :id_session
-                  AND s.id_user = :id_user
-                  AND s.revoked_at IS NULL
-                  AND s.expires_at > now()
+                LEFT JOIN auth_session s
+                    ON s.id_user = u.id_user
+                   AND s.id_session = CAST(:id_session AS uuid)
+                LEFT JOIN revoked_access_tokens r
+                    ON r.jti = CAST(:jti AS text)
+                WHERE (u.id_user = :id_user
+                       OR (CAST(:email AS text) <> '' AND lower(u.email) = lower(CAST(:email AS text))))
                   AND u.activo = TRUE
+                LIMIT 1
                 """
             ),
-            {"id_session": claims["sid"], "id_user": claims["sub"]},
+            {
+                "id_session": str(session_id) if session_id else None,
+                "id_user": claims["sub"],
+                "jti": str(claims["jti"]),
+                "email": email_claim,
+            },
         ).mappings().first()
 
     if (
         not fila
-        or str(fila["id_organizacion"]) != claims["id_organizacion"]
-        or fila["role"] != claims["role"]
-        or fila["role"] not in {rol.value for rol in Rol}
+        or bool(fila.get("token_revoked"))
+        or (
+            session_id is not None
+            and "session_valid" in fila
+            and not bool(fila.get("session_valid"))
+        )
+        or str(fila["id_organizacion"]) != str(raw_org)
+        or normalizar_rol(fila["role"]) != normalizar_rol(claims["role"])
+        or normalizar_rol(fila["role"]) not in {rol.value for rol in Rol}
     ):
         raise HTTPException(
             status_code=401,
@@ -659,34 +797,53 @@ def logout(
     ],
 ):
     claims = verificar_token(credentials.credentials)
+    exp_ts = claims.get("exp")
+    expires_at = (
+        datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+        if isinstance(exp_ts, (int, float))
+        else None
+    )
     with get_db() as db:
-        resultado = db.execute(
-            text(
-                """
-                UPDATE auth_session
-                SET revoked_at = now()
-                WHERE id_session = :id_session
-                  AND id_user = :id_user
-                  AND revoked_at IS NULL
-                """
-            ),
-            {"id_session": claims["sid"], "id_user": usuario.id_user},
-        )
-        if resultado.rowcount != 1:
-            raise HTTPException(status_code=401, detail="La sesión ya no está activa")
-        db.execute(
-            text(
-                """
-                INSERT INTO auth_history (id_user, id_organizacion, action, id_session)
-                VALUES (:id_user, :id_organizacion, 'LOGOUT', :id_session)
-                """
-            ),
-            {
-                "id_user": usuario.id_user,
-                "id_organizacion": usuario.id_organizacion,
-                "id_session": claims["sid"],
-            },
-        )
+        if claims.get("jti"):
+            db.execute(
+                text(
+                    """
+                    INSERT INTO revoked_access_tokens (jti, expires_at)
+                    VALUES (:jti, :expires_at)
+                    ON CONFLICT (jti) DO NOTHING
+                    """
+                ),
+                {"jti": str(claims["jti"]), "expires_at": expires_at},
+            )
+        if claims.get("sid"):
+            resultado = db.execute(
+                text(
+                    """
+                    UPDATE auth_session
+                    SET revoked_at = now()
+                    WHERE id_session = :id_session
+                      AND id_user = :id_user
+                      AND revoked_at IS NULL
+                    """
+                ),
+                {"id_session": claims["sid"], "id_user": usuario.id_user},
+            )
+            if resultado.rowcount != 1:
+                db.rollback()
+                raise HTTPException(status_code=401, detail="La sesión ya no está activa")
+            db.execute(
+                text(
+                    """
+                    INSERT INTO auth_history (id_user, id_organizacion, action, id_session)
+                    VALUES (:id_user, :id_organizacion, 'LOGOUT', :id_session)
+                    """
+                ),
+                {
+                    "id_user": usuario.id_user,
+                    "id_organizacion": usuario.id_organizacion,
+                    "id_session": claims["sid"],
+                },
+            )
         db.commit()
     return {"message": "Sesión cerrada"}
 
