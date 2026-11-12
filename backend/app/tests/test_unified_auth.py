@@ -278,3 +278,4 @@ def test_cors_origins_explicit_no_wildcard():
     assert "*" not in cors_mw[0].kwargs["allow_origins"]
     assert "http://127.0.0.1:5173" in cors_mw[0].kwargs["allow_origins"]
     assert cors_mw[0].kwargs.get("allow_origin_regex") is None
+

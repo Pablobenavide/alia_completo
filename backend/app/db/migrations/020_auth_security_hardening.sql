@@ -41,3 +41,4 @@ CREATE TABLE IF NOT EXISTS revoked_access_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_revoked_access_tokens_expires
     ON revoked_access_tokens (expires_at);
+
