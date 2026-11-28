@@ -178,3 +178,4 @@ python-pptx==1.0.2
 alembic>=1.13.1,<2.0.0
 PyJWT>=2.8.0
 holidays-co-full>=1.1.0
+pytest-mock>=3.14.0

@@ -25,6 +25,7 @@ from app.modules.intake.validators import (
     structured_intake_exception_handler,
     custom_http_exception_handler,
 )
+from app.core.events.event_bus import get_event_bus
 from app.core.events.setup import registrar_manejadores_eventos
 from app.core.events.outbox import run_outbox_workers
 from app.jobs.scheduler import run_priority_recalculation_scheduler
@@ -50,6 +51,7 @@ def _inicializar_marco_normativo_si_es_necesario():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     registrar_manejadores_eventos()
+    get_event_bus().bind_loop(asyncio.get_running_loop())
     await asyncio.to_thread(_inicializar_marco_normativo_si_es_necesario)
     stop = asyncio.Event()
     worker = asyncio.create_task(run_outbox_workers(stop))
