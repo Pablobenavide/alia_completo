@@ -27,6 +27,7 @@ export default function Sidebar({ isOpen, user, onLogout }) {
     // Analista
     menuItems.push(
       { name: 'Bandeja de revisión', path: '/bandeja', icon: FiMessageSquare },
+      { name: 'Buscar ticket', path: '/tickets', icon: FiSearch },
       { name: 'Historial', path: '/historial', icon: FiBook }
     )
   }

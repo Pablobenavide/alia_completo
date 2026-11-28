@@ -62,6 +62,10 @@ async function refreshSession() {
   return refreshRequest
 }
 
+function isPublicRequest(method, path) {
+  return String(method).toUpperCase() === 'POST' && /^\/pqrs\/?$/.test(path)
+}
+
 async function request(method, path, body, options = {}, retried = false) {
   if (!path || typeof path !== 'string') {
     throw new Error(
@@ -70,12 +74,13 @@ async function request(method, path, body, options = {}, retried = false) {
   }
 
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
-  const session = leerSesion()
+  const isPublic = options.skipAuth || isPublicRequest(method, path)
+  const session = isPublic ? null : leerSesion()
   const headers = new Headers(options.headers)
   if (!isFormData && body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  if (session?.access_token) {
+  if (!isPublic && session?.access_token) {
     headers.set('Authorization', `Bearer ${session.access_token}`)
   }
 
@@ -87,7 +92,7 @@ async function request(method, path, body, options = {}, retried = false) {
   })
 
   const isAuthEntryPoint = ['/auth/login', '/auth/refresh', '/auth/restablecer-contrasena'].includes(path)
-  if (response.status === 401 && !retried && !isAuthEntryPoint) {
+  if (response.status === 401 && !retried && !isAuthEntryPoint && !isPublic) {
     await refreshSession()
     return request(method, path, body, options, true)
   }

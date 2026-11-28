@@ -11,6 +11,11 @@ class EventBus:
 
     def __init__(self) -> None:
         self._subscribers: Dict[Type[BaseEvent], List[Callable]] = {}
+        self._main_loop: asyncio.AbstractEventLoop | None = None
+
+    def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
+        """Registra el event loop principal de FastAPI para envíos desde worker threads."""
+        self._main_loop = loop
 
     def subscribe(self, event_type: Type[BaseEvent], handler: Callable) -> None:
         """Registra un suscriptor para un tipo de evento específico."""
@@ -49,31 +54,16 @@ class EventBus:
 
         try:
             loop = asyncio.get_running_loop()
+            self._main_loop = loop
             return loop.create_task(self.publish_now(event))
         except RuntimeError:
-            # Si no hay loop en ejecución, ejecutar directamente sin inicializar sockets de proactor
-            for handler in handlers:
-                try:
-                    if inspect.iscoroutinefunction(handler):
-                        coro = handler(event)
-                        stack = [coro]
-                        res = None
-                        while stack:
-                            curr = stack[-1]
-                            try:
-                                v = curr.send(res)
-                                if inspect.iscoroutine(v):
-                                    stack.append(v)
-                                    res = None
-                                else:
-                                    res = v
-                            except StopIteration as e:
-                                stack.pop()
-                                res = e.value
-                    else:
-                        handler(event)
-                except Exception as e:
-                    logger.error(f"[EventBus] Error ejecutando handler {handler}: {e}")
+            if self._main_loop is not None and self._main_loop.is_running():
+                asyncio.run_coroutine_threadsafe(self.publish_now(event), self._main_loop)
+                return None
+            try:
+                asyncio.run(self.publish_now(event))
+            except Exception as e:
+                logger.error(f"[EventBus] Error ejecutando publish_now para {event.event_name}: {e}")
             return None
 
 # Instancia singleton del bus de eventos

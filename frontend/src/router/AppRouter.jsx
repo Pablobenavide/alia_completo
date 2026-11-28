@@ -45,8 +45,9 @@ export default function AppRouter({ user, setUser }) {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public external route */}
+        {/* Public external routes */}
         <Route path="/form/:orgId" element={<PublicForm />} />
+        <Route path="/radicar" element={<PublicForm />} />
 
         {/* Protected routes */}
         {user ? (

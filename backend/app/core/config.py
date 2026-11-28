@@ -18,8 +18,9 @@ class Settings(BaseSettings):
     postgres_port: int
     external_data_database_url: str | None = None
 
-    chroma_host: str
-    chroma_port: int
+    chroma_host: str = "127.0.0.1"
+    chroma_port: int = 8000
+    chroma_persist_dir: str | None = None
 
     llm_provider: str
     llm_api_key: str
@@ -30,7 +31,16 @@ class Settings(BaseSettings):
     jwt_algorithm: str
     jwt_expiration_minutes: int
     jwt_refresh_expiration_hours: int
+    cors_origins: str = Field(default="http://localhost:5173,http://localhost:3000")
     password_reset_mvp_enabled: bool = False
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [
+            origin.strip()
+            for origin in self.cors_origins.split(",")
+            if origin.strip() and origin.strip() != "*"
+        ]
     password_reset_mvp_token: str = "123456"
     password_reset_token_expiration_minutes: int = 15
 
