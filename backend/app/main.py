@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
 import asyncio
+import logging
+import os
 from fastapi import FastAPI, Request, HTTPException, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
@@ -82,15 +84,7 @@ app.add_exception_handler(HTTPException, custom_http_exception_handler)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
-    allow_origin_regex=r"https://.*\.trycloudflare\.com",
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -110,6 +104,17 @@ app.include_router(search.router, prefix="/api/v1")
 app.include_router(review.router, prefix="/api/v1")
 app.include_router(persistence.router, prefix="/api/v1")
 app.include_router(metrics.router, prefix="/api/v1")
+
+# Montar routers del módulo PQRS en el punto de entrada único
+if os.getenv("MOUNT_PQRS_ROUTERS", "true").lower() not in {"0", "false", "no"}:
+    try:
+        from app.modules.pqrs.main import include_pqrs_routers
+
+        include_pqrs_routers(app)
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "Routers del módulo PQRS no montados en app.main: %s", exc
+        )
 
 @app.get("/")
 def read_root():

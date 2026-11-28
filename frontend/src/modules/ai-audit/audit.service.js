@@ -2,19 +2,32 @@ import apiClient from '../../services/apiClient'
 import { ENDPOINTS } from '../../services/endpoints'
 import { auditoriaData } from './data/auditMock'
 
-// Panel de Auditoría de IA — consulta métricas reales del LLM o datos de respaldo
+// Panel de Auditoría de IA — consulta métricas LLM de ALIA y estadísticas reales de /pqrs/stats + /dashboard/metricas
 export async function getAuditoriaData() {
-  try {
-    const { data } = await apiClient.get(ENDPOINTS.metricas.agregadas)
-    if (data && typeof data === 'object') {
-      return {
-        ...auditoriaData,
-        ...data,
-      }
+  const [aliaRes, statsRes, metricsRes] = await Promise.allSettled([
+    apiClient.get(ENDPOINTS.metricas.agregadas),
+    apiClient.get(ENDPOINTS.pqrs.stats),
+    apiClient.get(ENDPOINTS.pqrs.dashboardMetricas),
+  ])
+
+  const aliaData =
+    aliaRes.status === 'fulfilled' && aliaRes.value?.data && typeof aliaRes.value.data === 'object'
+      ? aliaRes.value.data
+      : null
+  const pqrsStats =
+    statsRes.status === 'fulfilled' && statsRes.value?.data ? statsRes.value.data : null
+  const pqrsMetrics =
+    metricsRes.status === 'fulfilled' && metricsRes.value?.data ? metricsRes.value.data : null
+
+  if (aliaData || pqrsStats || pqrsMetrics) {
+    return {
+      ...auditoriaData,
+      ...(aliaData || {}),
+      pqrsStats,
+      pqrsMetrics,
     }
-  } catch (err) {
-    console.warn('[AuditService] Usando datos de respaldo para auditoría:', err.message)
   }
+
   return auditoriaData
 }
 

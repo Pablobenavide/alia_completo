@@ -100,6 +100,19 @@ export const ENDPOINTS = {
   auditoria: {
     ia: '/metrics/llm/agregadas',
   },
+  pqrs: {
+    crear: '/pqrs/',
+    listar: '/pqrs/',
+    detalle: (id) => `/pqrs/${encodeURIComponent(id)}`,
+    reasignarArea: (id) => `/pqrs/${encodeURIComponent(id)}/area`,
+    cambiarPrioridad: (id) => `/pqrs/${encodeURIComponent(id)}/prioridad`,
+    cambiarTipo: (id) => `/pqrs/${encodeURIComponent(id)}/tipo`,
+    auditoriaIa: (id) => `/pqrs/${encodeURIComponent(id)}/auditoria-ia`,
+    areas: '/areas/',
+    stats: '/pqrs/stats',
+    alerts: '/pqrs/alerts',
+    dashboardMetricas: '/dashboard/metricas',
+  },
 }
 
 export default ENDPOINTS
